@@ -1,0 +1,86 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { AssetActions, DeleteGame } from "@/components/actions";
+import { GameArt } from "@/components/art";
+import type { Asset } from "@/lib/library";
+import { CATEGORIES, type Category } from "@/lib/plan";
+import { FORMAT_NAMES, list } from "@/lib/readiness";
+import { getLibrary } from "@/lib/server";
+
+export const dynamic = "force-dynamic";
+type Props = { params: Promise<{ slug: string }> };
+const load = async (p: Props) => (await getLibrary()).getGame(decodeURIComponent((await p.params).slug));
+
+export async function generateMetadata(p: Props): Promise<Metadata> { return { title: (await load(p))?.title }; }
+
+const NAMES: Record<Category, string> = { logo: "Logo", "key-art": "Key art and backgrounds", symbols: "Reel symbols", reel: "Reel frame and layout", audio: "Audio", recordings: "Gameplay recordings" };
+const size = (b: number) => (b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(1)} GB`);
+const facts = (a: Asset) => [
+  a.width && a.height && `${a.width} × ${a.height}`,
+  a.duration !== null && `${Math.floor(a.duration * 10) / 10} s`,
+  size(a.bytes),
+].filter(Boolean).join(" · ");
+
+function Preview({ a }: { a: Asset }) {
+  const url = `/api/assets/${a.id}`;
+  if (a.hasThumb) return <a href={url} className={`preview${a.transparent ? " clear" : ""}`} target="_blank" rel="noreferrer"><img src={`${url}?thumb`} alt={a.path} loading="lazy" /></a>;
+  if (a.kind === "video") return <div className="preview"><video src={url} controls preload="metadata" /></div>;
+  if (a.kind === "audio") return <div className="preview"><audio src={url} controls preload="none" /></div>;
+  return <a href={url} className="preview file" download>{a.path.split(".").at(-1)!.toUpperCase()}</a>;
+}
+
+export default async function GamePage(p: Props) {
+  const game = await load(p);
+  if (!game) notFound();
+  const needsClear = (a: Asset) => a.kind === "image" && !a.transparent && (a.category === "logo" || a.category === "symbols");
+  return (
+    <>
+      <p className="back"><Link href="/">All games</Link></p>
+      <section className="game">
+        <GameArt game={game} />
+        <div>
+          <h1>{game.title}</h1>
+          <p className="muted">{game.provider}</p>
+          {game.placeholder && <p className="notice">Placeholder kit. These files are stand-ins for testing and must not be used in ads.</p>}
+          <p><a href={`/games/${encodeURIComponent(game.slug)}/download`} className="button" download>Download kit</a></p>
+          <h2>Usage rights</h2>
+          <p>{game.usageRights || "No usage rights notes came with this kit."}</p>
+        </div>
+      </section>
+      <section>
+        <h2>Ad formats</h2>
+        <ul className="formats">
+          {game.readiness.map((r) => (
+            <li key={r.format} className={r.ready ? "ready" : "not"}>
+              <b>{FORMAT_NAMES[r.format]}</b><span>{r.ready ? "Ready" : `Needs ${list(r.missing)}`}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      {CATEGORIES.map((c) => {
+        const files = game.assets.filter((a) => a.category === c);
+        return (
+          <section key={c}>
+            <h2>{NAMES[c]} <span className="muted">{files.length || "none"}</span></h2>
+            {!!files.length && (
+              <ul className={`files ${c}`}>
+                {files.map((a) => (
+                  <li key={a.id}>
+                    <Preview a={a} />
+                    <p className="name">{a.path.slice(c.length + 1)}</p>
+                    <p className="muted">{facts(a)}</p>
+                    {a.problem && <p className="warn">{a.problem}</p>}
+                    {needsClear(a) && <p className="warn">Solid background, so it does not count toward readiness.</p>}
+                    <AssetActions id={a.id} name={a.path} background={c === "key-art" && a.kind === "image" ? a.isBackground : null} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+      <section className="danger"><DeleteGame id={game.id} title={game.title} /></section>
+    </>
+  );
+}

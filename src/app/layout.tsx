@@ -1,0 +1,20 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import "@fontsource-variable/hanken-grotesk";
+import "./globals.css";
+
+export const metadata: Metadata = { title: { default: "Casino kit library", template: "%s · Casino kit library" } };
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <header className="top">
+          <Link href="/" className="brand">Casino kit library</Link>
+          <Link href="/upload" className="button">Upload kits</Link>
+        </header>
+        <main>{children}</main>
+      </body>
+    </html>
+  );
+}

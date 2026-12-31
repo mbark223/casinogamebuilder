@@ -1,0 +1,6 @@
+node_modules
+.next
+data
+placeholder-kits
+next-env.d.ts
+*.tsbuildinfo
