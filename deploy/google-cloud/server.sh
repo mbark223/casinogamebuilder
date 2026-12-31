@@ -63,6 +63,14 @@ systemd-run --unit=kit-import --uid=kits --working-directory=$APP --setenv=DATA_
   --property="ExecStopPost=+/bin/systemctl start --no-block kit-library" \
   /usr/local/bin/npm run import:share -- --listing $DATA/listing.json --map $DATA/games.json
 EOF
+  cat > /usr/local/bin/kit-brand <<EOF
+#!/bin/bash
+# kit-brand <folder with brand.json and its files>
+set -euo pipefail
+in=\$(mktemp -d); trap 'rm -rf "\$in"' EXIT
+cp -r "\$1"/. "\$in"; chown -R kits: "\$in"
+cd $APP && runuser -u kits -- env DATA_DIR=$DATA/library /usr/local/bin/npm run import:brand -- "\$in"
+EOF
   chmod 755 /usr/local/bin/kit-*
 
   cat > /etc/systemd/system/kit-library.service <<EOF

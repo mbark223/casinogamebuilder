@@ -4,8 +4,10 @@ import { openLibrary, UserError, type Library } from "./library";
 // One library per process, also across hot reloads in development.
 const holder = globalThis as unknown as { kitLibrary?: Promise<Library> };
 
+export const dataDir = () => path.resolve(/* turbopackIgnore: true */ process.env.DATA_DIR ?? "data");
+
 export function getLibrary(): Promise<Library> {
-  holder.kitLibrary ??= openLibrary(path.resolve(/* turbopackIgnore: true */ process.env.DATA_DIR ?? "data")).catch((e) => {
+  holder.kitLibrary ??= openLibrary(dataDir()).catch((e) => {
     holder.kitLibrary = undefined;
     throw e;
   });

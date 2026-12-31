@@ -51,6 +51,18 @@ provider/game-title/
 - Uploading a game again adds new files and replaces files with the same name.
 - `"placeholder": true` in `kit.json` marks a test kit. Placeholder and real files cannot be mixed in one game.
 
+## Brands
+
+A brand page holds the logos, colors, disclaimers, example ads and offer rules for one casino. Load it from a folder with a `brand.json` and the files it names:
+
+```
+npm run import:brand -- <folder>
+```
+
+On the Google Cloud server, that is `sudo kit-brand <folder>`. Loading it again replaces the brand. Keep brand files out of this repository, which is public.
+
+Each market in `brand.json` has an offer rule. With `"offer": "required"`, it needs at least one offer, and every offer carries its own terms. With `"offer": "never"`, offers are refused, and so are headlines with reward or offer wording. The checks are in `src/lib/brand.ts`.
+
 ## Readiness rules
 
 The rules are in `src/lib/readiness.ts`, with the numbers in `RULES`. They follow the spec, with these details filled in as proposals to tune against real kits:

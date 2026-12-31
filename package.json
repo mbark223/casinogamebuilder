@@ -13,7 +13,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "placeholder-kits": "node scripts/make-placeholder-kits.mjs",
-    "import:share": "tsx scripts/import-share.mts"
+    "import:share": "tsx scripts/import-share.mts",
+    "import:brand": "tsx scripts/import-brand.mts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
