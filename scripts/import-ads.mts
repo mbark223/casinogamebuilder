@@ -39,21 +39,23 @@ async function open(j: Job) {
   // Long folders load as they scroll. A link's own folder says on the page what it is called and how many folders it holds.
   let text = "", told = 0;
   const folders = () => inside().filter((o) => o.__typename === "FolderAsset").length;
-  for (let i = 0, idle = 0, last = -1; j.count === null ? idle < 75 && !(told && folders() >= told && idle > 8) : i < 35 && inside().length < j.count; i++) {
+  // Names come first and preview links a moment later, so a file only counts once it has both.
+  const whole = () => inside().filter((o) => o.__typename === "FolderAsset" || o.filetype === "application/zip" || o.media?.imageTranscodes || o.media?.videoTranscodes).length;
+  for (let i = 0, idle = 0, last = -1; j.count === null ? idle < 75 && !(told && folders() >= told && idle > 8) : i < 45 && whole() < j.count; i++) {
     await wait(400);
     if (i > 10) { await page.mouse.move(700, 1500); await page.mouse.wheel(0, i % 8 ? 2500 : -1500); }
     if (!j.root && !told) { text = await page.innerText("body").catch(() => ""); told = Number(/\n([\d,]+) Folders?\b/.exec(text)?.[1].replace(",", "") ?? 0); }
-    idle = inside().length === last ? idle + 1 : 0;
-    last = inside().length;
+    idle = whole() === last ? idle + 1 : 0;
+    last = whole();
   }
   await wait(400);
   await page.close();
   const root = j.root || /\n\s*([^\n]+?)\s*\n\s*Download All/.exec(text)?.[1] || "Ads", items = inside();
   if (!j.root) console.log(`${root}: ${folders()} folders`);
   if (folders() < told) short.push(`${root}: ${folders()} of ${told} folders`);
-  if (j.count !== null && items.length < j.count) {
+  if (j.count !== null && whole() < j.count) {
     if (j.tries < 2) return void jobs.push({ ...j, tries: j.tries + 1 });
-    short.push(`${j.folders.join("/")}: ${items.length} of ${j.count}`);
+    if (items.length < j.count) short.push(`${j.folders.join("/")}: ${items.length} of ${j.count}`);
   }
   for (const o of items) {
     if (o.__typename === "FolderAsset") { if (o.itemCount !== 0) jobs.push({ share: j.share, id: o.id, root, folders: [...j.folders, o.name], count: o.itemCount ?? null, tries: 0 }); continue; }
@@ -62,7 +64,7 @@ async function open(j: Job) {
   }
   if (++opened % 25 === 0) console.log(`${opened} folders opened, ${found.size} ads found`);
 }
-await Promise.all(Array.from({ length: 6 }, async () => {
+await Promise.all(Array.from({ length: 8 }, async () => {
   for (;;) { const j = jobs.shift(); if (j) { busy++; try { await open(j); } finally { busy--; } } else if (busy) await wait(300); else return; }
 }));
 await browser.close();
@@ -98,4 +100,4 @@ await saveAds(dataDir, partner, [...found.values()].map((f) => f.ad));
 const used = new Set([...found.values()].flatMap((f) => [f.ad.still, f.ad.clip]));
 if (!short.length && !failed.length) for (const f of have) if (!used.has(f)) await rm(path.join(previews, f));
 for (const l of [...short.map((s) => `Not every file could be listed in ${s}`), ...failed.map((s) => `No preview for ${s}`)]) console.warn(l);
-console.log(`Loaded ${found.size} ads for ${partner}.`);
+console.log(`Loaded ${found.size} ads for ${partner}, ${[...found.values()].filter((f) => !f.ad.still).length} without a preview.`);
