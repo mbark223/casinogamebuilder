@@ -23,6 +23,13 @@ function run(args: string[], take?: (chunk: Buffer) => void): Promise<string> {
 }
 /** ffmpeg prints what is in a file and then complains that it was given nothing to do. */
 export const hasSound = (file: string) => run(["-i", file]).then(() => false, (e) => /Stream #.*Audio:/.test(String(e)));
+/** The sound of a video as a small mp3, or null if it has none. */
+export async function speechOf(file: string): Promise<Buffer | null> {
+  if (!(await hasSound(file))) return null;
+  const parts: Buffer[] = [];
+  await run(["-v", "error", "-i", file, "-vn", "-ac", "1", "-ar", "44100", "-c:a", "libmp3lame", "-b:a", "96k", "-f", "mp3", "pipe:1"], (d) => parts.push(d));
+  return Buffer.concat(parts);
+}
 export async function still(file: string, at: number, width = 1280): Promise<Buffer> {
   const parts: Buffer[] = [];
   await run(["-v", "error", "-ss", String(at), "-i", file, "-frames:v", "1", "-vf", `scale='min(${width},iw)':-2`, "-f", "image2pipe", "-c:v", "png", "pipe:1"], (d) => parts.push(d));
@@ -86,7 +93,7 @@ export type FilmJob = {
   recording: { file: string; start: number };
   structure: Structure; sound: boolean;
   /** UGC: the creator's clip runs first, with the game cut in, then the end card. */
-  creator?: { file: string; start: number; seconds: number; hook: Canvas | null };
+  creator?: { file: string; start: number; seconds: number; hook: Canvas | null; /** On screen for as long as the creator is. */ label: Canvas | null };
   progress?: (done: number) => void;
 };
 export const lengthOf = (j: { structure: Structure; creator?: { seconds: number } }) => (j.creator ? j.creator.seconds + END_CARD : FILMS[j.structure].seconds);
@@ -179,6 +186,7 @@ export async function makeFilm(j: FilmJob): Promise<{ seconds: number }> {
     const from = creator!.seconds * CUT_IN, to = creator!.seconds * 0.75, k = ease(t, from, from + 0.4) * (1 - ease(t, to, to + 0.4));
     if (k > 0) play({ ...big, y: mix(top + 20, big.y, k) });
     smallLogo(1);
+    if (creator!.label) c.drawImage(creator!.label, 0, 0);
     if (creator!.hook && t < 3.2) { c.save(); c.globalAlpha = 1 - ease(t, 2.9, 3.2); c.drawImage(creator!.hook, 0, 0); c.restore(); }
   }, () => finished(t - creator!.seconds));
 

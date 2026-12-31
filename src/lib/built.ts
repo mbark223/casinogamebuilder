@@ -7,10 +7,11 @@ import { Readable } from "node:stream";
 import sharp from "sharp";
 import { AD_FORMATS, checkDrawn, checkInput, CREATOR, EXTRAS, FILMS, MAX_HOOK, recordingNeeded, SIZES, termsFor, type AdFormat, type AdInput, type SizeId, type Structure } from "./ad-rules";
 import { readBrand, type Brand, type Market } from "./brand";
-import { composeAd, drawHook, drawLayers, loadSources, ownFonts, type Picture } from "./compose";
+import { composeAd, drawHook, drawLabel, drawLayers, loadSources, ownFonts, type Picture } from "./compose";
 import { readClip } from "./creators";
 import { bandDrift, makeFilm, still } from "./film";
 import { UserError, type Asset, type Game, type Library } from "./library";
+import { AI_LABEL, checkSpoken } from "./persona";
 import { checkPlayable, forNetwork, makePlayable, NETWORKS, plainSymbols, snapchatZip, topSymbol, type Network } from "./playable";
 
 /** "making" while a video is being drawn, "failed" when it could not be. */
@@ -124,6 +125,10 @@ export async function buildAds(lib: Library, dataDir: string, input: AdInput): P
   const logo = (await pick(can.logos, input.art.logo, "transparent logo", true))!;
 
   const words = checkInput(input, brand, (await liveGames(lib, brand.slug)).get(game.id) ?? [], today());
+  if (format === "ugc") {
+    const c = await readClip(lib, dataDir, input.ugc.clip);
+    if (c?.ai) { const spoken = checkSpoken(c.ai, input.headline, input.ugc.hook, market.offer === "never" ? market.name : null); words.problems.push(...spoken.problems); words.notes.push(...spoken.notes); }
+  }
   const setId = randomUUID();
   await mkdir(path.join(dataDir, "built"), { recursive: true });
   const keep = async (size: SizeId | "any", state: State, seen = { problems: [] as string[], notes: [] as string[] }, id = randomUUID()) => {
@@ -187,7 +192,7 @@ export async function buildAds(lib: Library, dataDir: string, input: AdInput): P
         const seen = checkDrawn(layers.drawn, market, input);
         const { seconds } = await makeFilm({
           layers, brandLogo: art.brandLogo, background: art.background, out, recording: { file: recording, start }, structure: input.film.structure, sound: input.film.sound,
-          ...(person && { creator: { file: person.file, start: input.ugc.start, seconds: input.ugc.seconds, hook: input.ugc.hook ? drawHook(input.ugc.hook, size, layers.bandTop, dataDir, brand.slug) : null } }),
+          ...(person && { creator: { file: person.file, start: input.ugc.start, seconds: input.ugc.seconds, hook: input.ugc.hook ? drawHook(input.ugc.hook, size, layers.bandTop, dataDir, brand.slug) : null, label: person.ai ? drawLabel(AI_LABEL, size, layers.bandTop, dataDir, brand.slug) : null } }),
           progress: (p) => { if (!waiting.has(id)) throw new Error("deleted"); waiting.set(id, p); },
         });
         if ((await bandDrift(out, layers, seconds)) > MOST_DRIFT) seen.problems.push("The disclaimer is not the same all the way through the finished video.");
@@ -221,9 +226,11 @@ async function nowBroken(lib: Library, dataDir: string, ad: Built): Promise<stri
   if (!brand) return ["This partner is no longer loaded."];
   if (!ad.gameId) return ["This game is no longer in the library."];
   const live = (await liveGames(lib, ad.partner)).get(ad.gameId) ?? [], m = brand.markets.find((x) => x.id === ad.market);
-  if (ad.format === "ugc" && !(await readClip(lib, dataDir, ad.input.ugc.clip))) return ["The creator's clip has been removed from the library, so this ad can no longer be used."];
+  const clip = ad.format === "ugc" ? await readClip(lib, dataDir, ad.input.ugc.clip) : null;
+  if (ad.format === "ugc" && !clip) return ["The creator's clip has been removed from the library, so this ad can no longer be used."];
+  const spoken = m && clip?.ai ? checkSpoken(clip.ai, ad.input.headline, ad.input.ugc.hook, m.offer === "never" ? m.name : null).problems : [];
   const changed = m && ad.printed !== printed(m, ad.input) ? ["The partner's disclaimer has changed since this was built. Build it again."] : [];
-  return [...new Set([...ad.problems, ...checkInput(ad.input, brand, live, today()).problems, ...changed])];
+  return [...new Set([...ad.problems, ...checkInput(ad.input, brand, live, today()).problems, ...spoken, ...changed])];
 }
 
 export async function setApproved(lib: Library, dataDir: string, id: string, on: boolean) {

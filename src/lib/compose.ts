@@ -305,6 +305,16 @@ export function drawLayers(o: Drawing): Layers {
   }
 }
 
+/** The line that says a creator is not a real person, under the partner's logo in the corner. */
+export function drawLabel(text: string, size: SizeId, bandTop: number, dataDir: string, partner: string): Canvas {
+  const { width: W, height: H } = SIZES[size], canvas = createCanvas(W, H), c = canvas.getContext("2d"), px = W * 0.034;
+  c.font = `${px}px "${fontsFor(dataDir, partner).bold}"`; c.textBaseline = "alphabetic";
+  const x = W * 0.05, y = (H > W * 1.5 ? H * 0.075 : 34) + bandTop * 0.13 + 16, w = c.measureText(text).width + px * 1.2;
+  c.fillStyle = "rgba(0,0,0,.78)"; c.beginPath(); c.roundRect(x, y, w, px * 1.8, px * 0.3); c.fill();
+  c.fillStyle = "#fff"; c.fillText(text, x + px * 0.6, y + px * 1.25);
+  return canvas;
+}
+
 /** The caption over a creator's first seconds: dark words on white bars, clear of what the app covers. */
 export function drawHook(text: string, size: SizeId, bandTop: number, dataDir: string, partner: string): Canvas {
   const { width: W, height: H } = SIZES[size], canvas = createCanvas(W, H), c = canvas.getContext("2d"), f = fontsFor(dataDir, partner);

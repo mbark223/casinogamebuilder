@@ -17,4 +17,8 @@ create table if not exists creator_clips (
   id uuid primary key, partner text not null, name text not null, ext text not null, mime text not null, bytes bigint not null,
   seconds double precision not null, width int not null, height int not null,
   agreed_at timestamptz not null default now()
-);`;
+);
+alter table creator_clips add column if not exists state text not null default 'ready';
+alter table creator_clips add column if not exists ai jsonb;
+alter table creator_clips add column if not exists request_id text;
+alter table creator_clips add column if not exists error text;`;

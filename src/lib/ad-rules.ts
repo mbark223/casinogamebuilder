@@ -21,7 +21,7 @@ export const sizeOf = (id: string): { name: string; about: string } => {
 export const AD_FORMATS = {
   static: { name: "Static", about: "Pictures in up to five sizes", sizes: ["square", "portrait", "story", "tiktok", "landscape"] },
   video: { name: "Video", about: "A real gameplay recording with the offer", sizes: ["square", "portrait", "story", "tiktok"] },
-  ugc: { name: "UGC", about: "Your creator's clip with the game cut in", sizes: ["square", "story", "tiktok"] },
+  ugc: { name: "UGC", about: "A creator, AI or real, with the game cut in", sizes: ["square", "story", "tiktok"] },
   playable: { name: "Playable", about: "Tap to spin, then an end card", sizes: [] },
 } as const satisfies Record<string, { name: string; about: string; sizes: readonly SizeId[] }>;
 export type AdFormat = keyof typeof AD_FORMATS;

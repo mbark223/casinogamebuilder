@@ -9,9 +9,11 @@ import { CREATOR } from "./ad-rules";
 import { UserError, type Library } from "./library";
 import { probe } from "./probe";
 
-export type Clip = { id: string; partner: string; name: string; seconds: number; width: number; height: number };
-type Row = Clip & { ext: string; mime: string; bytes: number | string };
-const at = (dataDir: string, r: Pick<Row, "id" | "ext">) => path.join(dataDir, "creators", r.id + r.ext);
+/** How an AI clip was made. `heard` is its speech, written down by a separate model. */
+export type Ai = { model: string; prompt: string; script: string; usd: number; heard: string | null };
+export type Clip = { id: string; partner: string; name: string; seconds: number; width: number; height: number; state: "waiting" | "ready" | "failed"; ai: Ai | null; error: string | null };
+export type Row = Clip & { request_id: string | null; agreed_at: Date; ext: string; mime: string; bytes: number | string };
+export const at = (dataDir: string, r: Pick<Row, "id" | "ext">) => path.join(dataDir, "creators", r.id + r.ext);
 
 /** Whoever uploads a clip has to say that the creator is old enough and has agreed. */
 export async function saveClip(lib: Library, dataDir: string, o: { partner: string; name: string; agreed: boolean }, body: Readable): Promise<Clip> {
@@ -31,12 +33,13 @@ export async function saveClip(lib: Library, dataDir: string, o: { partner: stri
     return saved;
   } catch (e) { await Promise.all([file, `${file}.part`].map((f) => rm(f, { force: true }))); throw e; }
 }
-export const listClips = (lib: Library, partner: string) => lib.rows<Clip>("select id, partner, name, seconds, width, height from creator_clips where partner = $1 order by agreed_at desc", [partner]);
+export const listClips = (lib: Library, partner: string) => lib.rows<Clip>("select id, partner, name, seconds, width, height, state, ai, error from creator_clips where partner = $1 order by agreed_at desc", [partner]);
 export async function readClip(lib: Library, dataDir: string, id: string) {
-  const [r] = await lib.rows<Row>("select * from creator_clips where id::text = $1", [id]);
+  const [r] = await lib.rows<Row>("select * from creator_clips where id::text = $1 and state = 'ready'", [id]);
   return r ? { ...r, bytes: Number(r.bytes), file: at(dataDir, r), open: (range?: { start: number; end: number }) => createReadStream(at(dataDir, r), range) } : null;
 }
+/** An AI clip that is still being made stays until it ends, because it is already paid for. */
 export async function deleteClip(lib: Library, dataDir: string, id: string) {
-  const [r] = await lib.rows<Row>("delete from creator_clips where id = $1 returning *", [id]);
+  const [r] = await lib.rows<Row>("delete from creator_clips where id = $1 and state <> 'waiting' returning *", [id]);
   if (r) await rm(at(dataDir, r), { force: true });
 }

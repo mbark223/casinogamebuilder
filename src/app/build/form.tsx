@@ -1,13 +1,14 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AiCreator } from "./ai-creator";
 import { AD_FORMATS, breakLines, CREATOR, EXTRAS, FILMS, MAX_HOOK, plainLines, recordingNeeded, SIZES, type AdFormat, type AdInput, type Layout, type SizeId, type Structure } from "@/lib/ad-rules";
 
 export type Pic = { id: string; name: string; tall: boolean; clear: boolean };
 type Market = { id: string; name: string; offer: "required" | "never"; disclaimer: string; places: { name: string; live: boolean }[]; choices: { headline: string; terms: string; lines: string }[]; accents: string[] };
-export type FormData = { partner: string; gameId: string; markets: Market[]; art: Record<"logo" | "background" | "screen" | "character" | "symbol", Pic[]>; topSymbol: string; symbols: number; from: AdInput | null; recordings: Recording[]; clips: Clip[]; formats: { id: AdFormat; ready: boolean; missing: string }[] };
+export type FormData = { partner: string; brand: string; game: string; fal: boolean; gameId: string; markets: Market[]; art: Record<"logo" | "background" | "screen" | "character" | "symbol", Pic[]>; topSymbol: string; symbols: number; from: AdInput | null; recordings: Recording[]; clips: Clip[]; formats: { id: AdFormat; ready: boolean; missing: string }[] };
 type Recording = { id: string; name: string; seconds: number; width: number; height: number };
-type Clip = { id: string; name: string; seconds: number };
+type Clip = { id: string; name: string; seconds: number; state: "waiting" | "ready" | "failed"; error: string | null; ai: { script: string; heard: string | null; model: string; usd: number } | null };
 
 function Pictures({ name, title, pics, value, set, none }: { name: string; title: string; pics: Pic[]; value: string; set: (id: string) => void; none?: string }) {
   if (!pics.length) return null;
@@ -38,8 +39,19 @@ function Moment({ src, start, most, set }: { src: string; start: number; most: n
   );
 }
 
-function Clips({ data, value, set }: { data: FormData; value: string; set: (c: Clip | null) => void }) {
+function Clips({ data, market, value, set }: { data: FormData; market: Market; value: string; set: (c: Clip | null) => void }) {
   const router = useRouter(), [agreed, setAgreed] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), pick = useRef<HTMLInputElement>(null);
+  const [source, setSource] = useState<"ai" | "upload">("ai"), ready = data.clips.filter((c) => c.state === "ready"), others = data.clips.filter((c) => c.state !== "ready"), waiting = others.filter((c) => c.state === "waiting").length;
+  // While fal is working, ask every few seconds, and show the clip once it is saved.
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(async () => {
+      const now: { state: string }[] | null = await fetch(`/api/creators/ai?partner=${encodeURIComponent(data.partner)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+      if (now && now.filter((c) => c.state === "waiting").length !== waiting) router.refresh();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [waiting, data.partner, router]);
+  const drop = (id: string) => void call(() => fetch(`/api/creators/${id}`, { method: "DELETE" }));
   async function call(work: () => Promise<Response>) {
     setBusy(true); setError("");
     try { const res = await work(); if (!res.ok) throw new Error((await res.json()).error); router.refresh(); } catch (e) { setError((e as Error).message || "That did not work. Try again."); }
@@ -47,16 +59,20 @@ function Clips({ data, value, set }: { data: FormData; value: string; set: (c: C
   }
   return (
     <>
-      {!!data.clips.length && <fieldset className="choices"><legend>Clips for this partner</legend>{data.clips.map((c) => <label key={c.id}><input type="radio" name="clip" checked={value === c.id} onChange={() => set(c)} /> {c.name} <span className="muted">{time(c.seconds)}</span></label>)}</fieldset>}
+      {!!ready.length && <fieldset className="choices"><legend>Clips for this partner</legend>{ready.map((c) => <label key={c.id}><input type="radio" name="clip" checked={value === c.id} onChange={() => set(c)} /> {c.name} <span className="muted">{time(c.seconds)}</span></label>)}</fieldset>}
+      {others.map((c) => <p key={c.id} role="status">{c.state === "waiting" ? <><progress aria-label="Making the clip" /> {c.ai?.model} is making &quot;{c.name}&quot;. This takes a few minutes, and you can leave the page.</> : <><span className="warn">&quot;{c.name}&quot; was not made. {c.error}</span> <button type="button" className="link" onClick={() => drop(c.id)}>Clear</button></>}</p>)}
+      <fieldset className="choices"><legend>Add a clip</legend>{([["ai", "Make a creator with AI"], ["upload", "Upload a real creator's clip"]] as const).map(([id, name]) => <label key={id}><input type="radio" name="source" checked={source === id} onChange={() => setSource(id)} /> {name}</label>)}</fieldset>
+      {source === "ai" && <AiCreator partner={data.partner} brand={data.brand} game={data.game} market={market} connected={data.fal} />}
       <div className="upload">
+        {source === "upload" && <>
         <label className="agree"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> The creator is 21 or older and has agreed to this use in ads</label>
         <label><span>Add a creator&apos;s clip, mp4 or mov, upright if possible</span><input ref={pick} type="file" accept="video/mp4,video/quicktime,video/webm,.m4v" disabled={!agreed || busy} onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) void call(() => fetch(`/api/creators?${new URLSearchParams({ partner: data.partner, name: file.name, agreed: "yes" })}`, { method: "PUT", body: file })).then(() => { if (pick.current) pick.current.value = ""; });
-        }} /></label>
+        }} /></label></>}
         {busy && <p className="muted" role="status">Working…</p>}
         {error && <p className="warn" role="alert">{error}</p>}
-        {value && data.clips.some((c) => c.id === value) && <p><button type="button" className="button quiet" disabled={busy} onClick={() => { if (confirm("Remove this clip? Ads made with it can no longer be downloaded.")) { set(null); void call(() => fetch(`/api/creators/${value}`, { method: "DELETE" })); } }}>Remove the chosen clip</button></p>}
+        {value && data.clips.some((c) => c.id === value) && <p><button type="button" className="button quiet" disabled={busy} onClick={() => { if (confirm("Remove this clip? Ads made with it can no longer be downloaded.")) { set(null); drop(value); } }}>Remove the chosen clip</button></p>}
       </div>
     </>
   );
@@ -73,11 +89,12 @@ export function AdForm({ data }: { data: FormData }) {
   const [art, setArt] = useState(f?.art ?? { logo: data.art.logo[0]?.id ?? "", background: data.art.background[0]?.id ?? "", screen: data.art.screen[0]?.id ?? "", character: data.art.screen.length ? "" : data.art.character[0]?.id ?? "" });
   const isReady = (id: AdFormat) => data.formats.some((x) => x.id === id && x.ready);
   const [format, setFormat] = useState<AdFormat>(f && isReady(f.format) ? f.format : data.formats.find((x) => x.ready)!.id);
+  const first = data.clips.find((c) => c.state === "ready");
   const [film, setFilm] = useState(f?.film.recording ? f.film : { ...EXTRAS.film, recording: data.recordings.find((r) => r.seconds >= 10)?.id ?? data.recordings[0]?.id ?? "" });
-  const [ugc, setUgc] = useState(f?.ugc ?? { ...EXTRAS.ugc, clip: data.clips[0]?.id ?? "", seconds: Math.min(EXTRAS.ugc.seconds, Math.floor(data.clips[0]?.seconds ?? 99)) }), [links, setLinks] = useState(f?.links ?? EXTRAS.links);
+  const [ugc, setUgc] = useState(f?.ugc ?? { ...EXTRAS.ugc, clip: first?.id ?? "", seconds: Math.min(EXTRAS.ugc.seconds, Math.floor(first?.seconds ?? 99)) }), [links, setLinks] = useState(f?.links ?? EXTRAS.links);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const moving = format === "video" || format === "ugc", fits: readonly SizeId[] = AD_FORMATS[format].sizes, chosen = sizes.filter((s) => fits.includes(s));
-  const recording = data.recordings.find((r) => r.id === film.recording), clip = data.clips.find((c) => c.id === ugc.clip), need = recordingNeeded({ format, film, ugc });
+  const recording = data.recordings.find((r) => r.id === film.recording), clip = data.clips.find((c) => c.id === ugc.clip && c.state === "ready"), need = recordingNeeded({ format, film, ugc });
   const ok = format === "playable" || (!!chosen.length && (!moving || (!!recording && film.start + need <= recording.seconds)) && (format !== "ugc" || !!clip));
   const m = data.markets.find((x) => x.id === copy.market)!, needsOffer = m.offer === "required";
   const saved = m.choices.findIndex((c) => c.headline === copy.headline && c.terms === copy.terms);
@@ -125,13 +142,14 @@ export function AdForm({ data }: { data: FormData }) {
         </div>
       </section>
       {format === "ugc" && <section><h2>Creator&apos;s clip</h2>
-        <Clips data={data} value={ugc.clip} set={(c) => setUgc({ ...ugc, clip: c?.id ?? "", start: 0, seconds: Math.min(EXTRAS.ugc.seconds, Math.floor(c?.seconds ?? 99)) })} />
+        <Clips data={data} market={m} value={ugc.clip} set={(c) => setUgc({ ...ugc, clip: c?.id ?? "", start: 0, seconds: Math.min(EXTRAS.ugc.seconds, Math.floor(c?.seconds ?? 99)) })} />
         {clip && <Moment key={clip.id} src={`/api/creators/${clip.id}`} start={ugc.start} most={clip.seconds - ugc.seconds} set={(start) => setUgc({ ...ugc, start })} />}
+        {clip?.ai && <p>{clip.ai.heard ? <>It says: &quot;{clip.ai.heard}&quot;</> : "What it says could not be written down, so listen to all of it."}</p>}
         <div className="two">
           <label><span>Seconds of the clip to use</span><input type="number" min={CREATOR.min} max={Math.min(CREATOR.max, Math.floor(clip?.seconds ?? CREATOR.max))} step={0.5} value={ugc.seconds} onChange={(e) => setUgc({ ...ugc, seconds: Number(e.target.value) })} /></label>
           <label><span>Caption over the first three seconds, if you want one</span><input value={ugc.hook} maxLength={MAX_HOOK} onChange={(e) => setUgc({ ...ugc, hook: e.target.value })} /></label>
         </div>
-        <p className="muted small">The game is cut in partway through, and the ad ends on the headline and the game. The clip&apos;s own sound is kept.{needsOffer ? "" : " The creator can't mention offers or rewards in this market, and the app can't hear that for you."}</p>
+        <p className="muted small">The game is cut in partway through, and the ad ends on the headline and the game. The clip&apos;s own sound is kept.{needsOffer || clip?.ai ? "" : " The creator can't mention offers or rewards in this market, and the app can't hear that for you."}</p>
       </section>}
       {moving && <section><h2>Gameplay recording</h2>
         <label><span>Recording from the kit</span><select value={film.recording} onChange={(e) => setFilm({ ...film, recording: e.target.value, start: 0 })}>{data.recordings.map((r) => <option key={r.id} value={r.id} disabled={r.seconds < need}>{r.name}, {time(r.seconds)}, {r.width} × {r.height}</option>)}</select></label>

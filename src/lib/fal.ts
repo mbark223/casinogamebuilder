@@ -18,7 +18,7 @@ export function settings(env: Env = process.env) {
   const max = Number(env.FAL_MAX_USD ?? 5), test = env.FAL_TEST_URL?.replace(/\/$/, "");
   return {
     key: env.FAL_KEY?.trim() || null,
-    queue: test ?? "https://queue.fal.run", files: test ?? "https://rest.fal.ai", platform: test ?? "https://api.fal.ai",
+    queue: test ?? "https://queue.fal.run", files: test ?? "https://rest.fal.ai", direct: test ?? "https://fal.run", platform: test ?? "https://api.fal.ai",
     /** Real kits may be sent, as decided on 2026-12-31. FAL_KITS=placeholders stops that again. */
     realKits: env.FAL_KITS !== "placeholders",
     maxUsd: Number.isFinite(max) && max > 0 ? max : 5,
@@ -66,12 +66,12 @@ export class Fal {
     return Math.ceil(usd * 100 - 1e-6) / 100;
   }
 
-  /** fal deletes the picture after a day. Until then anyone with its long random address could open it. */
-  async upload(jpeg: Buffer): Promise<string> {
-    const to = await this.call("POST", `${this.s.files}/storage/upload/initiate?storage_type=fal-cdn-v3`, { content_type: "image/jpeg", file_name: "picture.jpg" }, { "X-Fal-Object-Lifecycle": JSON.stringify({ expiration_duration_seconds: DAY }) }, 3);
+  /** fal deletes the file after a day. Until then anyone with its long random address could open it. */
+  async upload(file: Buffer, type = "image/jpeg", name = "picture.jpg"): Promise<string> {
+    const to = await this.call("POST", `${this.s.files}/storage/upload/initiate?storage_type=fal-cdn-v3`, { content_type: type, file_name: name }, { "X-Fal-Object-Lifecycle": JSON.stringify({ expiration_duration_seconds: DAY }) }, 3);
     // The storage address must not get the API key.
-    const res = await fetch(to.upload_url, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: new Uint8Array(jpeg), signal: AbortSignal.timeout(120_000) }).catch(() => null);
-    if (!res?.ok) throw new UserError("The picture could not be sent to fal. Nothing was charged.");
+    const res = await fetch(to.upload_url, { method: "PUT", headers: { "Content-Type": type }, body: new Uint8Array(file), signal: AbortSignal.timeout(120_000) }).catch(() => null);
+    if (!res?.ok) throw new UserError("The file could not be sent to fal. Nothing was charged.");
     return to.file_url;
   }
 
@@ -83,6 +83,15 @@ export class Fal {
     const id = r.body?.request_id;
     if (typeof id !== "string" || !/^[A-Za-z0-9-]{8,64}$/.test(id)) throw new UserError("fal answered without a request number. Look at fal.ai/dashboard before trying again.");
     return `${model.split("/").slice(0, 2).join("/")}/requests/${id}`;
+  }
+
+  /** Writes down what is said in an mp3; the model refuses video files. Costs well under a cent. Gives null when it can't. */
+  async listen(mp3: Buffer): Promise<string | null> {
+    const url = await this.upload(mp3, "audio/mpeg", "speech.mp3");
+    const r = await this.send("POST", `${this.s.direct}/fal-ai/elevenlabs/speech-to-text/scribe-v2`, { audio_url: url, language_code: "eng", tag_audio_events: false, diarize: false });
+    const text = r.status === 200 && typeof r.body?.text === "string" ? r.body.text.trim() : "";
+    if (!text) console.error(`fal listen: ${r.status || "no answer"}`);
+    return text || null;
   }
 
   /** Takes what start() returned. fal calls failed and canceled clips COMPLETED too, so the result decides. */

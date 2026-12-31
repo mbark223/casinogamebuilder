@@ -5,6 +5,7 @@ import { AD_FORMATS, breakLines, placesOf, type AdFormat } from "@/lib/ad-rules"
 import { listBrands } from "@/lib/brand";
 import { artFor, canBuild, listBuilt, liveGames, usesStandInFont } from "@/lib/built";
 import { listClips } from "@/lib/creators";
+import { settings } from "@/lib/fal";
 import type { Asset } from "@/lib/library";
 import { plainSymbols, topSymbol } from "@/lib/playable";
 import { list } from "@/lib/readiness";
@@ -40,7 +41,7 @@ export default async function Build({ searchParams }: { searchParams: Promise<Re
   const data: FormData | null = game && (() => {
     const art = artFor(game.assets), places = live.get(game.id) ?? [];
     return {
-      partner: brand.slug, gameId: game.id,
+      partner: brand.slug, brand: brand.name, game: game.title, fal: !!settings().key, gameId: game.id,
       markets: brand.markets.map((m) => ({
         id: m.id, name: m.name, offer: m.offer, disclaimer: m.disclaimer,
         places: placesOf(m).map((p) => ({ name: p, live: places.includes(p) })),
