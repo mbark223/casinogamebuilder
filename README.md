@@ -18,6 +18,19 @@ Open http://localhost:3000. To try it before real provider kits arrive, run `npm
 
 To host it, set `TEAM_PASSWORD` (12 characters or more) and run `npm run start:hosted`. Every page, file and download then needs that one shared password, and the app refuses to open without one. A sign-in lasts 30 days; changing the password signs everyone out. There are no separate accounts yet.
 
+### On Google Cloud
+
+`deploy/google-cloud/setup.sh` creates one small server with a 100 GB disk for the kits, weekly disk snapshots, HTTPS and the password check, all in one Google Cloud project. In Cloud Shell:
+
+```
+git clone https://github.com/mbark223/casinogamebuilder
+bash casinogamebuilder/deploy/google-cloud/setup.sh <project-id> [web address you own]
+```
+
+On the server, `sudo kit-update` installs the newest version and `sudo kit-import listing.json games.json` loads kits.
+
+### Data
+
 Everything it stores goes in `./data` (set `DATA_DIR` to change that). Back up that folder to back up the library. Only one program can have a data folder open at a time.
 
 ## Kit format
