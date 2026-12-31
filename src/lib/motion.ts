@@ -2,35 +2,25 @@
 // Safe to load in the browser.
 
 export type MotionModel = {
-  id: string; name: string; note: string;
+  id: string; name: string; note: string; maker: "seedance" | "kling";
   seconds: { min: number; max: number };
   resolutions: string[];
-  /** The model adds sound unless told not to. Kit audio is laid in later, so clips are always silent. */
-  audioSwitch: boolean;
 };
 
-/** Input rules copied from each model's API reference on open.higgsfield.ai, 2026-12-31. The first is the default. */
+/** Input rules copied from each model's schema on fal, on the day in CHECKED. The first is the default. */
 export const MODELS: MotionModel[] = [
-  { id: "bytedance/seedance-2.5/image-to-video", name: "Seedance 2.5", note: "The default. Has a 480p size for cheap drafts.", seconds: { min: 4, max: 30 }, resolutions: ["480p", "720p", "1080p", "4k"], audioSwitch: true },
-  { id: "bytedance/seedance-2.6/image-to-video", name: "Seedance 2.6", note: "Newer than 2.5, from December 23, 2026.", seconds: { min: 4, max: 30 }, resolutions: ["720p", "1080p", "4k"], audioSwitch: true },
-  { id: "bytedance/seedance-2.6/flash/image-to-video", name: "Seedance 2.6 Flash", note: "Faster and cheaper. Use it to try ideas.", seconds: { min: 4, max: 30 }, resolutions: ["720p", "1080p"], audioSwitch: true },
-  { id: "kling-video/v4.5-preview/image-to-video", name: "Kling 4.5 Preview", note: "Low price for long clips, up to 45 seconds.", seconds: { min: 3, max: 45 }, resolutions: ["1080p"], audioSwitch: false },
-  { id: "kling-video/v4.0-flash/image-to-video", name: "Kling 4.0 Flash", note: "Quick drafts at 720p.", seconds: { min: 3, max: 20 }, resolutions: ["720p"], audioSwitch: false },
+  { id: "bytedance/seedance-2.5/us/image-to-video", name: "Seedance 2.5", note: "The default. Runs in the US. Has a 480p size for cheap drafts.", maker: "seedance", seconds: { min: 4, max: 30 }, resolutions: ["480p", "720p", "1080p", "4k"] },
+  { id: "bytedance/seedance-2.6/image-to-video", name: "Seedance 2.6", note: "The newest Seedance. Often refuses pictures that show people.", maker: "seedance", seconds: { min: 4, max: 30 }, resolutions: ["720p", "1080p", "4k"] },
+  { id: "bytedance/seedance-2.6/flash/image-to-video", name: "Seedance 2.6 Flash", note: "Faster and cheaper than 2.6. Often refuses pictures that show people.", maker: "seedance", seconds: { min: 4, max: 30 }, resolutions: ["720p", "1080p"] },
+  { id: "kling/v4.5-preview/image-to-video", name: "Kling 4.5 Preview", note: "Low price for 1080p, and clips of up to 45 seconds. 480p is a draft.", maker: "kling", seconds: { min: 3, max: 45 }, resolutions: ["480p", "1080p"] },
+  { id: "kling/v4/flash/image-to-video", name: "Kling 4.0 Flash", note: "Quick drafts at 720p.", maker: "kling", seconds: { min: 3, max: 20 }, resolutions: ["720p"] },
 ];
+export const CHECKED = "2026-12-31";
 
-/** Video model families on Higgsfield's site when MODELS was last checked. Anything else there is newer. */
-export const SEEN = [
-  "sand/magi-2", "bytedance/seedance-2.6", "bytedance/seedance-2.6/flash", "bytedance/seedance-2.5", "bytedance/seedance-2.0",
-  "meta/muse-video-2.0", "alibaba/happy-wan", "alibaba/happy-wan-prime", "alibaba/wan-3.0", "alibaba/wan-3.0-prime", "alibaba/happy-horse", "alibaba/happy-horse/v1.1",
-  "kling-video/v4.5-preview", "kling-video/v4.0", "kling-video/v4.0-flash", "kling-video/v3.0/std", "kling-video/v2.6/pro", "kling-video/v2.5-turbo/standard",
-  "minimax/h3-highspeed", "minimax/h3-lite", "minimax/hailuo-2.3/standard", "lightricks/ltx-2.5", "xai/grok-imagine-video/v1.5", "wan/v2.7", "wan/v2.6", "pixverse/v7",
-];
-
-/** Video families in Higgsfield's sitemap that this app has not been checked against. */
-export function newFamilies(sitemap: string): string[] {
-  const slugs = [...sitemap.matchAll(/<loc>[^<]*\/models\/([^<]+)\/playground<\/loc>/g)].map((m) => m[1]);
-  const families = slugs.flatMap((s) => { const m = /^(.+?)\/(?:text|image|reference)-to-video(?:\/|$)/.exec(s); return m ? [m[1]] : []; });
-  return [...new Set(families)].filter((f) => !SEEN.includes(f));
+/** Picture-to-video models that fal added after MODELS was last checked. */
+export function newModels(list: any): string[] {
+  const found = Array.isArray(list?.models) ? list.models : [];
+  return found.filter((m: any) => /\/image-to-video$/.test(m?.endpoint_id) && String(m.metadata?.date).slice(0, 10) > CHECKED).map((m: any) => String(m.metadata.display_name ?? m.endpoint_id));
 }
 
 export const SHAPES = [

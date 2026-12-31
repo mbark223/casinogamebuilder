@@ -63,7 +63,7 @@ export function Motion({ game, blocked, first, art }: Props) {
           <p className="muted small">Every clip is also told to keep the art, lettering and symbols exactly as they are, and to add no text, money or wins.</p>
           {price === null
             ? <button className="button" disabled={busy || blocked || !art.length}>{busy ? "Checking the price" : "Check the price"}</button>
-            : <button type="button" className="button" disabled={busy} onClick={() => run(async () => { await post("/api/clips", { ...order, game: game.slug, agreedUsd: price }); setPrice(null); await reload(); })}>{busy ? "Starting" : `Make this clip for up to $${price.toFixed(2)}`}</button>}
+            : <button type="button" className="button" disabled={busy} onClick={() => run(async () => { await post("/api/clips", { ...order, game: game.slug, agreedUsd: price }); setPrice(null); await reload(); })}>{busy ? "Starting" : `Make this clip for about $${price.toFixed(2)}`}</button>}
           {error && <p className="warn" role="alert">{error}</p>}
         </form>
       </section>
@@ -74,7 +74,7 @@ export function Motion({ game, blocked, first, art }: Props) {
             {c.status === "ready" ? <div className="preview"><video src={`/api/clips/${c.id}`} controls loop muted playsInline preload="auto" /></div>
               : <div className="preview" role="status">{c.status === "waiting" ? "Being made" : "Not made"}</div>}
             <p className="name">{c.source.split("/").at(-1)}</p>
-            <p className="muted">{c.model} · {c.shape} · {c.seconds} s · {c.resolution}{c.status !== "failed" && ` · up to $${c.usd.toFixed(2)}`}</p>
+            <p className="muted">{c.model} · {c.shape} · {c.seconds} s · {c.resolution}{c.status !== "failed" && ` · about $${c.usd.toFixed(2)}`}</p>
             {c.error && <p className="warn">{c.error}</p>}
             {c.status === "ready" && <p className="muted">Made with AI from kit art. Check every frame before use.</p>}
             <details><summary>Instructions sent</summary><p className="prompt">{c.prompt}</p></details>

@@ -41,4 +41,4 @@ From a December 2026 summary of the rules. Have Caesars compliance confirm befor
 - Pennsylvania has had an AI advertising notice law since December 21, 2026, and Caesars Palace Online is live there.
 - No Canadian rules were checked.
 
-Sources: [playable limits](https://segwise.ai/blog/playable-ad-specs-by-network-2026), [AI labels](https://www.digitalapplied.com/blog/ai-content-labeling-rules-advertisers-2026-reference), [Higgsfield API](https://docs.higgsfield.ai)
+Sources: [playable limits](https://segwise.ai/blog/playable-ad-specs-by-network-2026), [AI labels](https://www.digitalapplied.com/blog/ai-content-labeling-rules-advertisers-2026-reference), [fal API](https://fal.ai/docs)
