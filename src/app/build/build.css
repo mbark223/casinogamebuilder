@@ -13,3 +13,4 @@ input[type=radio] { width: 18px; height: 18px; accent-color: var(--act); }
 .built .held > a img { opacity: .55; } .state { font-weight: 600; } .state.no { color: var(--act); } .why { list-style: disc; padding-left: 18px; font-size: 14px; }
 .live th b { font-weight: 600; } .live td { text-align: center; padding: 0; } .live thead th:not(:first-child) { text-align: center; padding: 8px; } .tick { position: relative; display: grid; place-items: center; min-height: 48px; min-width: 64px; }
 table.live { max-width: none; }
+.build { margin-top: 16px; }

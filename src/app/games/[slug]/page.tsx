@@ -53,7 +53,7 @@ export default async function GamePage(p: Props) {
           <h1>{game.title}</h1>
           <p className="muted">{game.provider}</p>
           {game.placeholder && <p className="notice">Placeholder kit. These files are stand-ins for testing and must not be used in ads.</p>}
-          <p><a href={`/games/${encodeURIComponent(game.slug)}/download`} className="button" download>Download kit</a>{canBuild(game) && <> <Link href={`/build?game=${game.id}`} className="button quiet">Build ads</Link></>}</p>
+          <p><a href={`/games/${encodeURIComponent(game.slug)}/download`} className="button" download>Download kit</a></p>
           <h2>Usage rights</h2>
           <p>{game.usageRights || "No usage rights notes came with this kit."}</p>
         </div>
@@ -67,6 +67,7 @@ export default async function GamePage(p: Props) {
             </li>
           ))}
         </ul>
+        {canBuild(game) && <p className="build"><Link href={`/build?game=${game.id}`} className="button">Build ads</Link></p>}
       </section>
       {!!built.length && <section><h2>Approved ads built here <span className="muted">{built.length}</span></h2><BuiltAds ads={built} markets={marketNames} reuse /></section>}
       {partners.map((b) => {
