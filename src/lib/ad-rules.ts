@@ -140,7 +140,7 @@ export function checkInput(input: AdInput, brand: Brand, live: string[], today: 
     }
   }
 
-  if (input.format === "ugc") notes.push(`Nothing here can hear what the creator says. Listen to the whole ad before approving it${m.offer === "never" ? ", for offer or reward wording above all" : ""}.`);
+  if (input.format === "ugc") notes.push(`Listen to everything the creator says before approving this${m.offer === "never" ? ", for offer or reward wording above all" : ""}.`);
   if (input.format === "playable") {
     const wrong = [["App Store", input.links.ios, "apps.apple.com"], ["Google Play", input.links.android, "play.google.com"]].filter(([, url, host]) => url && !(URL.canParse(url) && new URL(url).protocol === "https:" && new URL(url).host === host));
     for (const [store, , host] of wrong) problems.push(`The ${store} link has to start with https://${host}/.`);

@@ -70,6 +70,8 @@ class Frames {
   stop() { this.p.kill("SIGKILL"); }
 }
 
+/** How much of the width the game takes while it is cut into a creator's clip. */
+const SPLIT = 0.46;
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 /** 0 before `from`, 1 after `to`, easing in between. */
 const ease = (t: number, from: number, to: number) => { const x = clamp((t - from) / (to - from)); return x * x * (3 - 2 * x); };
@@ -107,7 +109,7 @@ export async function makeFilm(j: FilmJob): Promise<{ seconds: number }> {
   // Where the phone is at its largest, so the recording is read sharp enough for it.
   const area: Box = { x: W * 0.03, y: 0, w: W * 0.94, h: 0 };
   const pTop = l.panel ? l.panel.y + l.panel.h : 0;
-  const big = creator ? within(phone, { x: W * 0.05, y: top * 0.46, w: W * 0.9, h: top * 0.5 })
+  const big = creator ? within(phone, { x: W * (1 - SPLIT) + W * 0.035, y: top * 0.32, w: W * (SPLIT - 0.07), h: top * 0.62 })
     : j.structure === "panel" ? within(phone, { ...area, y: pTop + 24, h: top - pTop - 48 })
     : within(phone, { ...area, y: top * 0.2, h: top * 0.52 });
   const most = Math.max(1, big.w / phone.w);
@@ -146,8 +148,8 @@ export async function makeFilm(j: FilmJob): Promise<{ seconds: number }> {
     play(phone);
     c.drawImage(l.parts.game, 0, 0);
   };
-  const smallLogo = (k: number) => { const y = H > W * 1.5 ? H * 0.075 : 34, b = within(j.brandLogo, { x: W * 0.3, y, w: W * 0.4, h: top * 0.13 });
-    if (creator) b.x = W * 0.05; /* In the corner, clear of the creator's face. */ c.save(); c.globalAlpha = k; c.shadowColor = "rgba(0,0,0,.7)"; c.shadowBlur = 24; c.drawImage(j.brandLogo.img, b.x, b.y, b.w, b.h); c.restore(); };
+  const smallLogo = (k: number, split = 0) => { const y = H > W * 1.5 ? H * 0.075 : 34, b = within(j.brandLogo, { x: W * 0.3, y, w: W * 0.4, h: top * 0.13 });
+    if (creator) b.x = mix(W * 0.05, W * (1 - SPLIT / 2) - b.w / 2, split); /* In the corner, or above the game while it shows: clear of the creator's face. */ c.save(); c.globalAlpha = k; c.shadowColor = "rgba(0,0,0,.7)"; c.shadowBlur = 24; c.drawImage(j.brandLogo.img, b.x, b.y, b.w, b.h); c.restore(); };
   /** The brand gradient sweeps across and leaves the next scene behind it. */
   const sweep = (t: number, from: number, to: number, before: () => void, after: () => void) => {
     const x = clamp((t - from) / (to - from)), lead = mix(-W * 0.1, W * 1.9, x), tail = lead - W * 0.8;
@@ -182,10 +184,18 @@ export async function makeFilm(j: FilmJob): Promise<{ seconds: number }> {
     smallLogo(1);
   }, () => finished(t - 2.5));
   const ugc = (t: number) => sweep(t, creator!.seconds - 0.3, creator!.seconds + 0.25, () => {
-    c.drawImage(person!.canvas, 0, 0, W, top);
     const from = creator!.seconds * CUT_IN, to = creator!.seconds * 0.75, k = ease(t, from, from + 0.4) * (1 - ease(t, to, to + 0.4));
-    if (k > 0) play({ ...big, y: mix(top + 20, big.y, k) });
-    smallLogo(1);
+    // The creator moves over to make room, so the game never covers their face.
+    const over = W * SPLIT * k, edge = W - over;
+    c.drawImage(person!.canvas, -over / 2, 0, W, top);
+    if (k > 0) {
+      const w = W * SPLIT, s = Math.max(w / j.background.w, top / j.background.h), bw = j.background.w * s, bh = j.background.h * s;
+      c.save(); c.beginPath(); c.rect(edge, 0, over, top); c.clip();
+      c.drawImage(j.background.img, edge + (w - bw) / 2, (top - bh) / 2, bw, bh);
+      play({ ...big, x: big.x + W * SPLIT * (1 - k) });
+      c.restore();
+    }
+    smallLogo(1, k);
     if (creator!.label) c.drawImage(creator!.label, 0, 0);
     if (creator!.hook && t < 3.2) { c.save(); c.globalAlpha = 1 - ease(t, 2.9, 3.2); c.drawImage(creator!.hook, 0, 0); c.restore(); }
   }, () => finished(t - creator!.seconds));
