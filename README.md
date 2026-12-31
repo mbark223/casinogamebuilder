@@ -53,6 +53,18 @@ It opens the share in Chrome as any visitor would, reads each ad's game, market 
 }
 ```
 
+## Build ads
+
+**Build ads** makes statics for one partner, game and market, from the game's kit and the partner's brand files.
+
+1. On **Where games are live**, tick the places where the partner carries each game. Nothing is ticked at first, and nothing can be built until it is.
+2. On **Build ads**, pick the partner and game, then the market, the offer or headline, pictures from the kit, and sizes.
+3. Each ad is checked. One with a problem is held back with the reason, and can't be approved or downloaded. The rest wait for someone to approve them; approved ads can be downloaded and show on the game's page. **Reuse** opens an earlier ad's inputs again, for an offer swap.
+
+What is checked (`src/lib/ad-rules.ts`): the game is live everywhere the ad runs; US headlines have an offer, and new terms name the age limit, the help line and each state, and are about the same kind of offer as the headline; markets with `"offer": "never"` have no offer or reward wording; the dates make sense; and, from the finished picture, that the full disclaimer, help line, regulator logo and both logos are on it, large enough and clear of the area an app covers. The rules run again on approval and on download. They do not replace the partner's own review.
+
+`src/lib/compose.ts` draws the ads. Text is set in Montserrat and Barlow Condensed, which are free to use, unless `data/fonts/<partner>/` holds the partner's licensed fonts as `head`, `text`, `bold` and `help` (`.otf`, `.ttf` or `.woff2`); restart the app after adding them. Approval is a button for anyone signed in, since there are no separate accounts yet.
+
 ## Kit format
 
 ```

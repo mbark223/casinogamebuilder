@@ -1,0 +1,15 @@
+.pick { margin-top: 20px; }
+textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--soft); border-radius: 4px; background: var(--panel); color: var(--ink); font: inherit; resize: vertical; }
+input[type=radio] { width: 18px; height: 18px; accent-color: var(--act); }
+.ad-form fieldset { border: 0; margin: 18px 0 0; padding: 0; } .ad-form legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--soft); }
+.ad-form .button { margin-top: 24px; }
+.choices { display: flex; flex-wrap: wrap; gap: 4px 24px; } .choices label { display: flex; gap: 8px; align-items: center; min-height: 40px; } .choices label > span:not(.sr) { display: inline; } .choices .off { color: var(--soft); }
+.two { display: grid; gap: 14px 28px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); align-items: start; } .two > div { display: grid; gap: 14px; }
+.pics ul { display: flex; gap: 10px; overflow-x: auto; padding: 4px 4px 10px; } .pics li { flex: none; } .pics label { display: block; position: relative; cursor: pointer; }
+.pics input { position: absolute; top: 8px; left: 8px; } .pics img, .pics .none { height: 130px; border-radius: 4px; background: var(--well); } .pics img { max-width: 280px; object-fit: contain; } .pics img.clear { background: #6b6b6b; padding: 8px; }
+.pics .none { display: grid !important; place-items: center; width: 130px; padding: 28px 12px 8px; text-align: center; }
+.pics label:has(:checked) :is(img, .none) { outline: 3px solid var(--act); outline-offset: 1px; }
+.built { display: grid; gap: 28px 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); align-items: start; } .built p { margin: 0; font-size: 14px; } .built > li > a img { width: 100%; max-height: 420px; object-fit: contain; object-position: left top; margin-bottom: 10px; }
+.built .held > a img { opacity: .55; } .state { font-weight: 600; } .state.no { color: var(--act); } .why { list-style: disc; padding-left: 18px; font-size: 14px; }
+.live th b { font-weight: 600; } .live td { text-align: center; padding: 0; } .live thead th:not(:first-child) { text-align: center; padding: 8px; } .tick { position: relative; display: grid; place-items: center; min-height: 48px; min-width: 64px; }
+table.live { max-width: none; }

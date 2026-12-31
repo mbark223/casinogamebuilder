@@ -11,7 +11,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <body>
         <header className="top">
           <Link href="/" className="brand">Casino kit library</Link>
-          <nav><Link href="/ads">Ads</Link><Link href="/brands">Brand</Link><Link href="/upload" className="button">Upload kits</Link></nav>
+          <nav><Link href="/build">Build ads</Link><Link href="/ads">Ads</Link><Link href="/brands">Brand</Link><Link href="/upload" className="button">Upload kits</Link></nav>
         </header>
         <main>{children}</main>
       </body>

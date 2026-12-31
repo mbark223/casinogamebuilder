@@ -2,7 +2,10 @@
 // Lives in the data folder as brands/<slug>/brand.json plus files. Brand files never go in the repository.
 import { cp, mkdir, readdir, readFile, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
+import { bannedWords } from "./banned";
 import { UserError } from "./library";
+
+export { bannedWords };
 
 export type Offer = { headline: string; terms: string; note?: string };
 export type Example = { file: string; name: string };
@@ -24,10 +27,6 @@ export type Brand = {
   safeZones: { where: string; size: string; top: number; right: number; bottom: number; left: number }[];
   markets: Market[];
 };
-
-const BANNED = /\brewards?\b|\brewarding\b|\bbonus(?:es)?\b|\bfree\b|\b(?<!can )offers?\b|\bpromos?\b|\bpromotions?\b|\bpromo codes?\b|\bdeposits?\b|\bcash ?back\b|\bcredits?\b|\b[\d,]+ spins?\b|[$£€]\s?\d[\d,.]*/gi;
-/** Reward or offer wording in a line of ad copy. "What we can offer" is a verb, so it passes. */
-export const bannedWords = (text: string): string[] => [...new Set(text.replace(/\s+/g, " ").match(BANNED)?.map((w) => w.toLowerCase()) ?? [])];
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/, FILE = /^[\w][\w .()&-]*\.(png|jpe?g|webp|svg|pdf|mp4)$/i;
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
