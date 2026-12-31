@@ -9,6 +9,7 @@
     "dev": "next dev -H 127.0.0.1",
     "build": "next build",
     "start": "next start -H 127.0.0.1",
+    "start:hosted": "HOSTED=1 next start -H 0.0.0.0",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "placeholder-kits": "node scripts/make-placeholder-kits.mjs",

@@ -14,7 +14,9 @@ npm start
 
 Open http://localhost:3000. To try it before real provider kits arrive, run `npm run placeholder-kits` and upload the `placeholder-kits` folder it makes. Those kits are invented and labelled as placeholders everywhere.
 
-The app only listens on your own computer. **It has no sign-in**, so add one before hosting it anywhere others can reach.
+`npm start` only listens on your own computer and asks for no password.
+
+To host it, set `TEAM_PASSWORD` (12 characters or more) and run `npm run start:hosted`. Every page, file and download then needs that one shared password, and the app refuses to open without one. A sign-in lasts 30 days; changing the password signs everyone out. There are no separate accounts yet.
 
 Everything it stores goes in `./data` (set `DATA_DIR` to change that). Back up that folder to back up the library. Only one program can have a data folder open at a time.
 
