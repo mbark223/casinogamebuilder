@@ -63,6 +63,23 @@ On the Google Cloud server, that is `sudo kit-brand <folder>`. Loading it again 
 
 Each market in `brand.json` has an offer rule. With `"offer": "required"`, it needs at least one offer, and every offer carries its own terms. With `"offer": "never"`, offers are refused, and so are headlines with reward or offer wording. The checks are in `src/lib/brand.ts`.
 
+## Motion clips (Higgsfield)
+
+A game's Motion clips page animates one key art picture with a Higgsfield video model. It shows the price first, and nothing starts until someone accepts it. Clips are kept apart from the kit and never count as gameplay recordings.
+
+| Setting | What it does |
+| --- | --- |
+| `HF_CREDENTIALS` | An API key as `key-id:key-secret`, from open.higgsfield.ai. The API has its own prepaid dollar balance; a Higgsfield plan's credits do not work there. |
+| `HIGGSFIELD_KITS=all` | Allows real kits to be sent to Higgsfield. Without it, only placeholder kits can be. |
+| `HIGGSFIELD_MAX_USD` | The most one clip may cost. The default is 5. |
+
+Before real kits are sent, turn on "Exclude data from training" in the Higgsfield console settings. It is off by default and can take 10 business days.
+
+- On your own computer, put the settings in `.env.local`, which git ignores. On the Google Cloud server, the key is the optional secret `kit-higgsfield-key`, written as `ID:SECRET`, and the other two go in `/etc/kit-library.env`.
+- `npm run higgsfield:example` makes one 5 second Seedance 2.5 clip with the official SDK, to check the key. It is billed.
+- Models, movements and the rules added to every prompt are in `src/lib/motion.ts`. Once a day the page compares Higgsfield's catalog with the list there and names new video models. To add one, copy its input rules from its API reference page.
+- What to follow when building motion ads and playables is in `docs/ad-craft.md`.
+
 ## Readiness rules
 
 The rules are in `src/lib/readiness.ts`, with the numbers in `RULES`. They follow the spec, with these details filled in as proposals to tune against real kits:

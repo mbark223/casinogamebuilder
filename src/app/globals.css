@@ -106,3 +106,12 @@ h3 { font-size: 26px; line-height: 1.15; margin: 0; font-weight: 650; } h4 { fon
 .fonts { margin: 0; display: grid; gap: 8px; } .fonts div { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 16px; } .fonts dt { color: var(--soft); } .fonts dd { margin: 0; }
 .scroll { overflow-x: auto; } table { border-collapse: collapse; width: 100%; max-width: 760px; } th, td { text-align: left; padding: 8px 16px 8px 0; border-bottom: 1px solid var(--line); font-weight: 400; } thead th { color: var(--soft); font-size: 14px; } td { font-variant-numeric: tabular-nums; }
 @media (max-width: 860px) { .market { grid-template-columns: minmax(0, 1fr); } }
+
+.motion { display: grid; gap: 32px; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }
+.pictures { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); max-height: 640px; overflow-y: auto; padding: 3px; }
+.pictures label { display: block; cursor: pointer; } .pictures input { position: absolute; opacity: 0; width: 1px !important; min-height: 0 !important; height: 1px; padding: 0 !important; }
+.pictures img { width: 100%; object-fit: cover; border-radius: 4px; background: var(--well); }
+.pictures input:checked + img { outline: 4px solid var(--act); outline-offset: -4px; } .pictures input:focus-visible + img { outline: 4px solid var(--ink); outline-offset: -4px; }
+.stack { display: grid; gap: 12px; } .stack h2, .stack p { margin: 0; } .stack .button { justify-content: center; }
+.pair { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; align-items: end; } .prompt { white-space: pre-line; }
+@media (max-width: 760px) { .motion { grid-template-columns: minmax(0, 1fr); } }

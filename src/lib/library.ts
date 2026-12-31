@@ -42,6 +42,15 @@ create table if not exists assets (
   problem text,
   created_at timestamptz not null default now(),
   unique (game_id, path)
+);
+create table if not exists clips (
+  id uuid primary key,
+  game_id uuid not null references games(id) on delete cascade,
+  source text not null, model text not null, prompt text not null, shape text not null,
+  seconds int not null, resolution text not null, usd double precision not null,
+  status text not null default 'waiting',
+  request_id text, error text, storage_key text, bytes bigint,
+  created_at timestamptz not null default now()
 );`;
 
 export class UserError extends Error {}
@@ -52,6 +61,14 @@ export type Game = {
   usageRights: string; placeholder: boolean; assets: Asset[]; readiness: Readiness[];
 };
 export type GameInput = { provider: string; title: string; usageRights?: string; placeholder?: boolean; extra?: Record<string, unknown> };
+
+export type NewClip = { id: string; gameId: string; source: string; model: string; prompt: string; shape: string; seconds: number; resolution: string; usd: number };
+export type Clip = NewClip & { status: "waiting" | "ready" | "failed"; requestId: string | null; error: string | null; bytes: number | null; createdAt: string };
+type ClipRow = { id: string; game_id: string; source: string; model: string; prompt: string; shape: string; seconds: number; resolution: string; usd: number; status: Clip["status"]; request_id: string | null; error: string | null; storage_key: string | null; bytes: number | string | null; created_at: Date };
+const toClip = (r: ClipRow): Clip => ({
+  id: r.id, gameId: r.game_id, source: r.source, model: r.model, prompt: r.prompt, shape: r.shape, seconds: r.seconds, resolution: r.resolution, usd: r.usd,
+  status: r.status, requestId: r.request_id, error: r.error, bytes: r.bytes === null ? null : Number(r.bytes), createdAt: new Date(r.created_at).toISOString(),
+});
 
 type GameRow = { id: string; slug: string; title: string; provider: string; provider_slug: string; usage_rights: string; placeholder: boolean; kit_extra: Record<string, unknown> };
 type AssetRow = {
@@ -210,6 +227,43 @@ export class Library {
     const out = zip.outputStream as Readable;
     zip.on("error", (e) => out.destroy(e as Error));
     return out;
+  }
+
+  async addClip(c: NewClip): Promise<Clip> {
+    return toClip((await this.rows<ClipRow>(
+      `insert into clips (id, game_id, source, model, prompt, shape, seconds, resolution, usd) values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning *`,
+      [c.id, c.gameId, c.source, c.model, c.prompt, c.shape, c.seconds, c.resolution, c.usd]))[0]);
+  }
+
+  async updateClip(id: string, c: { status?: Clip["status"]; requestId?: string; error?: string }): Promise<Clip> {
+    return toClip((await this.rows<ClipRow>(
+      "update clips set status = coalesce($2, status), request_id = coalesce($3, request_id), error = coalesce($4, error) where id = $1 returning *",
+      [id, c.status ?? null, c.requestId ?? null, c.error ?? null]))[0]);
+  }
+
+  async listClips(gameId: string) { return (await this.rows<ClipRow>("select * from clips where game_id = $1 order by created_at desc", [gameId])).map(toClip); }
+
+  async saveClip(id: string, body: Readable) {
+    const [c] = await this.rows<ClipRow>("select * from clips where id = $1", [id]);
+    if (!c) return;
+    const temp = path.join(this.tempDir, randomUUID() + ".mp4"), key = `${c.game_id}/clips/${id}.mp4`;
+    let bytes = 0;
+    try {
+      await pipeline(body, new Transform({ transform(chunk, _e, done) { bytes += chunk.length; done(null, chunk); } }), createWriteStream(temp));
+      await this.storage.putFile(key, temp);
+      await this.db.query("update clips set status = 'ready', storage_key = $2, bytes = $3 where id = $1", [id, key, bytes]);
+    } finally { await rm(temp, { force: true }); }
+  }
+
+  async readClip(id: string) {
+    const [c] = await this.rows<ClipRow>("select * from clips where id = $1 and status = 'ready'", [id]);
+    return c ? { clip: toClip(c), open: (range?: { start: number; end: number }) => this.storage.open(c.storage_key!, range) } : null;
+  }
+
+  /** A clip that is still being made stays until it ends, because it may already be paid for. */
+  async deleteClip(id: string) {
+    const [c] = await this.rows<ClipRow>("delete from clips where id = $1 and status <> 'waiting' returning *", [id]);
+    if (c?.storage_key) await this.storage.remove(c.storage_key);
   }
 
   close() { return this.db.close(); }

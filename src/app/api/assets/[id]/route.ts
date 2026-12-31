@@ -1,7 +1,7 @@
 import path from "node:path";
 import { Readable } from "node:stream";
 import { UserError } from "@/lib/library";
-import { answer, getLibrary, isId } from "@/lib/server";
+import { answer, getLibrary, isId, sendFile } from "@/lib/server";
 
 type Ctx = { params: Promise<{ id: string }> };
 const web = (s: Readable) => Readable.toWeb(s) as unknown as ReadableStream;
@@ -21,18 +21,9 @@ export async function GET(req: Request, { params }: Ctx) {
 
   const inline = asset.kind !== "other" && asset.mime !== "image/svg+xml";
   headers["Content-Type"] = asset.mime;
-  headers["Accept-Ranges"] = "bytes";
   headers["Content-Disposition"] = `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(path.posix.basename(asset.path))}`;
 
-  // Browsers need byte ranges to seek in video and audio.
-  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
-  if (range && (range[1] || range[2])) {
-    const start = range[1] ? Number(range[1]) : Math.max(0, asset.bytes - Number(range[2]));
-    const end = range[1] && range[2] ? Math.min(Number(range[2]), asset.bytes - 1) : asset.bytes - 1;
-    if (start > end) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${asset.bytes}` } });
-    return new Response(web(open({ start, end })), { status: 206, headers: { ...headers, "Content-Range": `bytes ${start}-${end}/${asset.bytes}`, "Content-Length": String(end - start + 1) } });
-  }
-  return new Response(web(open()), { headers: { ...headers, "Content-Length": String(asset.bytes) } });
+  return sendFile(req, asset.bytes, open, headers);
 }
 
 export async function PATCH(req: Request, { params }: Ctx) {
