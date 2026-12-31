@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseFixes, toAd, type ShareFile } from "@/lib/import-ads";
+import { frame, parseFixes, toAd, type ShareFile } from "@/lib/import-ads";
 
 const none = parseFixes({});
 const image = (over = {}): ShareFile => ({ id: "f1", name: "acme_1100bonusspins_static_9x16.png", filetype: "image/png", insertedAt: "2026-12-01T10:00:00Z", media: { metadata: { originalWidth: 1080, originalHeight: 1920 }, imageTranscodes: [{ key: "image_small", streamUrl: "https://x.example/s" }, { key: "image_full", streamUrl: "https://x.example/f" }], original: { filesizeInBytes: 5 } }, ...over });
@@ -34,4 +34,9 @@ describe("turning a shared file into an ad", () => {
     expect(to(image(), fixes, ["Turtle", "US"])!.ad.warning).toBe("Old terms");
     expect(to(image(), fixes, ["Turtle", "ON"])!.ad.warning).toBe("");
   });
+});
+
+describe("cutting one frame from a preview sheet", () => {
+  it("skips the thin lines between frames", () => { expect(frame(2709, 4809, [10, 10], 99)).toEqual({ left: 2439, top: 4329, width: 270, height: 480 }); });
+  it("works on a sheet without lines", () => { expect(frame(100, 50, [10, 5], 12)).toEqual({ left: 20, top: 10, width: 10, height: 10 }); });
 });

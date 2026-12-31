@@ -6,7 +6,7 @@ import path from "node:path";
 import { chromium } from "playwright-core";
 import sharp from "sharp";
 import { saveAds } from "../src/lib/ads";
-import { parseFixes, toAd, type Found, type ShareFile } from "../src/lib/import-ads";
+import { frame, parseFixes, toAd, type Found, type ShareFile } from "../src/lib/import-ads";
 
 const args = process.argv.slice(2), at = args.indexOf("--fixes");
 const fixes = parseFixes(at < 0 ? {} : JSON.parse(await readFile(args.splice(at, 2)[1], "utf8")));
@@ -82,8 +82,8 @@ async function keep(name: string, data: Buffer) { await writeFile(path.join(prev
 async function picture(s: NonNullable<Found["still"]>) {
   let img = sharp(await fetched(s.url));
   if (s.tiles) {
-    const { width, height } = await img.metadata(), w = Math.floor(width / s.tiles[0]), h = Math.floor(height / s.tiles[1]), t = s.tile ?? 0;
-    img = img.extract({ left: (t % s.tiles[0]) * w, top: Math.floor(t / s.tiles[0]) * h, width: w, height: h });
+    const { width, height } = await img.metadata();
+    img = img.extract(frame(width, height, s.tiles, s.tile ?? 0));
   }
   return img.resize({ width: 480, height: 860, fit: "inside", withoutEnlargement: true }).webp({ quality: 72 }).toBuffer();
 }

@@ -45,3 +45,10 @@ export function toAd(f: ShareFile, root: string, folders: string[], share: strin
     ad: { id: f.id, name: f.name, campaign: folders[0], made: f.insertedAt.slice(0, 10), ...about, seconds: Math.round(m.duration ?? 0), still: still ? `${f.id}.webp` : "", clip: clip ? `${f.id}.mp4` : "", link: `${share}view/${f.id}`, warning },
   };
 }
+
+/** Where one frame sits in a sheet of them. Frame.io leaves a line one pixel wide between frames. */
+export function frame(width: number, height: number, [across, down]: [number, number], n: number) {
+  const gap = (width + 1) % across === 0 && (height + 1) % down === 0 ? 1 : 0;
+  const w = Math.floor((width + gap) / across) - gap, h = Math.floor((height + gap) / down) - gap;
+  return { left: (n % across) * (w + gap), top: Math.floor(n / across) * (h + gap), width: w, height: h };
+}
