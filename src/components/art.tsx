@@ -1,10 +1,9 @@
+import { pickCover } from "@/lib/cover";
 import type { Game } from "@/lib/library";
 
 /** The kit's own key art with its logo on top. Nothing is drawn if the kit has neither. */
 export function GameArt({ game }: { game: Game }) {
-  const images = game.assets.filter((a) => a.hasThumb);
-  const art = images.filter((a) => a.category === "key-art").sort((a, b) => Number(a.isBackground) - Number(b.isBackground))[0];
-  const logo = images.filter((a) => a.category === "logo").sort((a, b) => Number(b.transparent) - Number(a.transparent))[0];
+  const { art, logo } = pickCover(game.assets);
   return (
     <div className="art">
       {art && <img src={`/api/assets/${art.id}?thumb`} alt="" className="fill" loading="lazy" />}

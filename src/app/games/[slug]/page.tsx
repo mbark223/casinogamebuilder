@@ -69,7 +69,7 @@ export default async function GamePage(p: Props) {
                 {files.map((a) => (
                   <li key={a.id}>
                     <Preview a={a} />
-                    <p className="name">{a.path.slice(c.length + 1)}</p>
+                    <p className="name" title={a.path}>{a.path.split("/").at(-1)}</p>
                     <p className="muted">{facts(a)}</p>
                     {a.problem && <p className="warn">{a.problem}</p>}
                     {needsClear(a) && <p className="warn">Solid background, so it does not count toward readiness.</p>}
