@@ -2,11 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AssetActions, DeleteGame } from "@/components/actions";
+import { Campaigns } from "@/components/ads";
 import { GameArt } from "@/components/art";
+import { filterAds, groupAds, listAds } from "@/lib/ads";
+import { listBrands } from "@/lib/brand";
 import type { Asset } from "@/lib/library";
 import { CATEGORIES, type Category } from "@/lib/plan";
 import { FORMAT_NAMES, list } from "@/lib/readiness";
-import { getLibrary } from "@/lib/server";
+import { dataDir, getLibrary } from "@/lib/server";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
@@ -35,6 +38,7 @@ export default async function GamePage(p: Props) {
   if (!game) notFound();
   const needsClear = (a: Asset) => a.kind === "image" && !a.transparent && (a.category === "logo" || a.category === "symbols");
   const others = game.assets.filter((a) => a.category === "other");
+  const partners = (await Promise.all((await listBrands(dataDir())).map(async (b) => ({ ...b, ads: filterAds(await listAds(dataDir(), b.slug), { game: game.title }) })))).filter((b) => b.ads.length);
   return (
     <>
       <p className="back"><Link href="/">All games</Link></p>
@@ -59,6 +63,16 @@ export default async function GamePage(p: Props) {
           ))}
         </ul>
       </section>
+      {partners.map((b) => {
+        const all = groupAds(b.ads), some = all.slice(0, 3);
+        return (
+          <section key={b.slug}>
+            <h2>Finished ads for {b.name} <span className="muted">{b.ads.length}</span></h2>
+            <Campaigns list={some} partner={b.slug} markets={Object.fromEntries(b.markets.map((m) => [m.id, m.name]))} />
+            {all.length > some.length && <p><Link className="button quiet" href={`/ads?partner=${b.slug}&game=${encodeURIComponent(game.title)}`}>Show all {b.ads.length} ads</Link></p>}
+          </section>
+        );
+      })}
       {CATEGORIES.filter((c) => c !== "other").map((c) => {
         const files = game.assets.filter((a) => a.category === c);
         return (

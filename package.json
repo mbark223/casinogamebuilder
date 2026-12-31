@@ -10,6 +10,7 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "start:hosted": "HOSTED=1 next start -H 0.0.0.0",
+    "import:ads": "tsx scripts/import-ads.mts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "placeholder-kits": "node scripts/make-placeholder-kits.mjs",

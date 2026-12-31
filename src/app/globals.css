@@ -72,6 +72,13 @@ label > span:not(.sr) { display: block; font-size: 14px; color: var(--soft); }
 .actions button { min-height: 36px; padding: 0; border: 0; background: none; color: var(--soft); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .danger { border-top: 1px solid var(--line); padding-top: 24px; }
 
+.partners { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; } .partners a { display: flex; gap: 10px; align-items: baseline; padding: 11px 16px; border-radius: 4px; text-decoration: none; box-shadow: inset 0 0 0 1px var(--soft); } .partners a[aria-current] { background: var(--ink); color: var(--panel); box-shadow: none; } .partners span { font-size: 14px; }
+.filters.wide { max-width: 900px; }
+.campaign { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); } .campaign h3 { font-size: 20px; } .campaign > p { font-size: 14px; margin: 4px 0 14px; }
+.ads { display: grid; gap: 20px 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); } .ads p { margin: 0; font-size: 14px; } .ads .preview { height: 260px; margin-bottom: 8px; } .ads .preview a { width: 100%; height: 100%; display: grid; place-items: center; } .ads .preview img, .ads .preview video { height: 260px; } .ads .flagged .preview { outline: 3px solid var(--act); }
+.pages { display: flex; justify-content: space-between; gap: 16px; margin-top: 40px; }
+@media (max-width: 520px) { .ads { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ads .preview, .ads .preview img, .ads .preview video { height: 220px; } }
+
 .drop { margin-top: 20px; padding: 40px 24px; border: 2px dashed var(--soft); border-radius: 6px; background: var(--panel); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; }
 .drop.over { border-color: var(--act); }
 pre { margin: 0; padding: 20px; background: var(--panel); border-radius: 6px; overflow-x: auto; font: 14px/1.6 ui-monospace, monospace; }

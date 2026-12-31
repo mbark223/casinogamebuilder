@@ -33,6 +33,26 @@ On the server, `sudo kit-update` installs the newest version and `sudo kit-impor
 
 Everything it stores goes in `./data` (set `DATA_DIR` to change that). Back up that folder to back up the library. Only one program can have a data folder open at a time.
 
+## Ads by partner
+
+The Ads page lists every finished ad for a partner, by campaign, with filters for game, market and format. A game's page shows its ads too. The partner is the brand with the same slug, so load the brand first.
+
+```
+npm run import:ads -- my-casino https://next.frame.io/share/<share>/<folder> --fixes fixes.json
+```
+
+It opens the share in Chrome as any visitor would, reads each ad's game, market and format from its folder and file names, and saves a small still and clip in `data/ads/<partner>/`. The full files stay in Frame.io, and each ad links there. Run it again to pick up new ads. Several folder links can be given at once. Files in a folder with "playable" in its name count as playables.
+
+`fixes.json` is optional and corrects what names get wrong. Keep it, like the ads, out of this repository:
+
+```json
+{
+  "campaigns": { "Folder name": { "games": ["Fox Run"], "market": "on" } },
+  "files": [{ "match": "Folder/US/.*1200x628", "warning": "Shown on the ad" }, { "match": "Screenshot", "skip": true }],
+  "games": { "Short name": ["Full name"] }
+}
+```
+
 ## Kit format
 
 ```

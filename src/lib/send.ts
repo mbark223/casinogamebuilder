@@ -1,6 +1,16 @@
-import { Readable } from "node:stream";
+import type { Readable } from "node:stream";
 
-const web = (s: Readable) => Readable.toWeb(s) as unknown as ReadableStream;
+/** Reads only as the viewer asks. Readable.toWeb can throw "Controller is already closed" outside any handler when a viewer leaves partway. */
+export function web(file: Readable): ReadableStream {
+  const pieces = file[Symbol.asyncIterator]();
+  return new ReadableStream({
+    async pull(c) {
+      const { done, value } = await pieces.next();
+      if (done) c.close(); else c.enqueue(new Uint8Array(value));
+    },
+    cancel() { file.destroy(); },
+  }, { highWaterMark: 0 });
+}
 
 /** Sends a file, or the part of it that was asked for: browsers need byte ranges to play and seek in video and audio. */
 export function send(req: Request, bytes: number, open: (range?: { start: number; end: number }) => Readable, headers: Record<string, string>): Response {

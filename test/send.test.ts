@@ -16,3 +16,18 @@ describe("sending a file", () => {
   });
   it("refuses a part past the end", () => { expect(get("bytes=20-").status).toBe(416); });
 });
+
+describe("a viewer that leaves early", () => {
+  it.each([[1, "in the last piece"], [4, "with more to come"]])("closes the file without an error, after %i pieces %s", async (pieces) => {
+    const errors: string[] = [], note = (e: Error) => errors.push(e.message);
+    process.on("uncaughtException", note);
+    let left = pieces;
+    const file = new Readable({ read() { this.push(left-- > 0 ? Buffer.alloc(65536) : null); } });
+    const reader = send(new Request("http://x/"), 65536 * pieces, () => file, {}).body!.getReader();
+    await reader.read();
+    await reader.cancel();
+    await new Promise((done) => setTimeout(done, 50));
+    process.off("uncaughtException", note);
+    expect([errors, file.destroyed]).toEqual([[], true]);
+  });
+});
