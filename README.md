@@ -16,7 +16,7 @@ Open http://localhost:3000. To try it before real provider kits arrive, run `npm
 
 The app only listens on your own computer. **It has no sign-in**, so add one before hosting it anywhere others can reach.
 
-Everything it stores goes in `./data` (set `DATA_DIR` to change that). Back up that folder to back up the library. Run only one copy of the app per data folder.
+Everything it stores goes in `./data` (set `DATA_DIR` to change that). Back up that folder to back up the library. Only one program can have a data folder open at a time.
 
 ## Kit format
 
@@ -29,6 +29,7 @@ provider/game-title/
   reel/         reel frame and layout
   audio/        spin, win and theme sounds
   recordings/   pre-approved gameplay recordings
+  other/        everything else: finished tiles, screenshots, promo videos, documents
 ```
 
 - Upload one game, a provider folder, or a folder of providers. Without a `kit.json`, names come from the folders and can be corrected before uploading.
@@ -40,10 +41,26 @@ provider/game-title/
 The rules are in `src/lib/readiness.ts`, with the numbers in `RULES`. They follow the spec, with these details filled in as proposals to tune against real kits:
 
 - Logos and symbols count only if they are really transparent.
-- `wild.png`, `wild@2x.png` and `wild.webp` count as one symbol.
+- `wild.png`, `wild@2x.png` and `wild.webp` count as one symbol, in whichever folder they are.
+- Files in `other/` never count.
 - Key art "survives the crop" for dynamic ads at 1200 × 1080 px or larger.
-- Playables need a file marked as a background. Files named `bg`, `background` or `backdrop` are marked automatically, and anyone can change it on the game page.
+- Playables need a file marked as a background. Files or folders named `bg`, `bkg`, `background` or `backdrop` are marked automatically, and anyone can change it on the game page.
 - PSDs and other source files are stored and downloaded, but do not count.
+
+## Import a client's file share
+
+Providers name their folders differently, so the importer sorts files into the kit folders by name (`src/lib/sort-kit.ts`), opens zips, and skips exact copies, certificates and help files. Stop the app first, then run:
+
+```
+npm run import:share -- --listing listing.json --map games.json
+```
+
+- `listing.json` holds `[{ "id", "path", "bytes", "url" }]`, one per shared file, with a working download link.
+- `games.json` says which folders belong to which game, and which games to leave out: `{ "usageRights", "games": [{ "provider", "title", "from": [] }], "leaveOut": [{ "name", "why", "from": [] }] }`. A path can go into a zip, such as `"Week 1.zip/Lucky Fox"`.
+- Add `--only "Game title"` to load one game first.
+- It can be stopped and run again; finished files are not repeated. What it could not load is in `data/import-report.json`.
+
+Keep both files out of this repo. They name clients' games and hold download links.
 
 ## How it is built
 

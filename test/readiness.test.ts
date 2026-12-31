@@ -23,6 +23,10 @@ describe("readiness", () => {
     expect(r.ready).toBe(false);
     expect(r.missing).toEqual(["a transparent logo (the one in the kit has a solid background)"]);
   });
+  it("counts a symbol saved in several folders once", () => {
+    expect(get([logo, hero, img("symbols/PNG/wild.png"), img("symbols/WEBP/wild.webp"), img("symbols/a.png")], "static").missing).toEqual(["1 more reel symbol (has 2 of 3)"]);
+  });
+  it("ignores files kept in other", () => expect(get([img("other/logo.png"), img("other/art.png")], "dynamic").missing[0]).toBe("a logo"));
   it("counts size variants of one symbol once", () => {
     expect(get([logo, hero, img("symbols/a.png"), img("symbols/a@2x.png"), img("symbols/a.webp")], "static").ready).toBe(false);
   });

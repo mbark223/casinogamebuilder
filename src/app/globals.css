@@ -85,3 +85,6 @@ details { margin-bottom: 16px; } details li { font-size: 14px; color: var(--soft
   .kits > li { grid-template-columns: 24px minmax(0, 1fr); } .kits > li > :not(.pick) { grid-column: 2; }
   .formats li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
 }
+details summary { cursor: pointer; font-weight: 600; }
+.plain { list-style: none; margin: 1rem 0 0; padding: 0; display: grid; gap: .35rem; font-size: .9rem; }
+.plain a { overflow-wrap: anywhere; }

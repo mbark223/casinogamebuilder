@@ -11,7 +11,8 @@
     "start": "next start -H 127.0.0.1",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "placeholder-kits": "node scripts/make-placeholder-kits.mjs"
+    "placeholder-kits": "node scripts/make-placeholder-kits.mjs",
+    "import:share": "tsx scripts/import-share.mts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
@@ -21,6 +22,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "sharp": "^0.35.6",
+    "yauzl": "^3.4.0",
     "yazl": "^3.3.1"
   },
   "devDependencies": {
@@ -30,8 +32,8 @@
     "@types/yauzl": "^3.4.0",
     "@types/yazl": "^3.3.1",
     "playwright-core": "^1.66.1",
+    "tsx": "^4.23.18",
     "typescript": "^5.9.3",
-    "vitest": "^5.1.2",
-    "yauzl": "^3.4.0"
+    "vitest": "^5.1.2"
   }
 }

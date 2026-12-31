@@ -26,8 +26,8 @@ export type ReadinessAsset = {
 };
 export type Readiness = { format: Format; ready: boolean; missing: string[] };
 
-/** "symbols/wild@2x.png" and "symbols/wild.webp" are the same symbol. */
-const stem = (path: string) => path.toLowerCase().replace(/\.[^./]+$/, "").replace(/@\d+x$/, "");
+/** "symbols/wild@2x.png" and "symbols/small/wild.webp" are the same symbol. */
+const stem = (path: string) => path.toLowerCase().replace(/^.*\//, "").replace(/\.[^./]+$/, "").replace(/@\d+x$/, "");
 
 export function readiness(assets: ReadinessAsset[]): Readiness[] {
   const images = (c: Category) => assets.filter((a) => a.category === c && a.kind === "image");

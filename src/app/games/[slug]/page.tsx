@@ -14,7 +14,7 @@ const load = async (p: Props) => (await getLibrary()).getGame(decodeURIComponent
 
 export async function generateMetadata(p: Props): Promise<Metadata> { return { title: (await load(p))?.title }; }
 
-const NAMES: Record<Category, string> = { logo: "Logo", "key-art": "Key art and backgrounds", symbols: "Reel symbols", reel: "Reel frame and layout", audio: "Audio", recordings: "Gameplay recordings" };
+const NAMES: Record<Category, string> = { logo: "Logo", "key-art": "Key art and backgrounds", symbols: "Reel symbols", reel: "Reel frame and layout", audio: "Audio", recordings: "Gameplay recordings", other: "Everything else" };
 const size = (b: number) => (b < 1e6 ? `${Math.max(1, Math.round(b / 1e3))} KB` : b < 1e9 ? `${(b / 1e6).toFixed(1)} MB` : `${(b / 1e9).toFixed(1)} GB`);
 const facts = (a: Asset) => [
   a.width && a.height && `${a.width} × ${a.height}`,
@@ -34,6 +34,7 @@ export default async function GamePage(p: Props) {
   const game = await load(p);
   if (!game) notFound();
   const needsClear = (a: Asset) => a.kind === "image" && !a.transparent && (a.category === "logo" || a.category === "symbols");
+  const others = game.assets.filter((a) => a.category === "other");
   return (
     <>
       <p className="back"><Link href="/">All games</Link></p>
@@ -58,7 +59,7 @@ export default async function GamePage(p: Props) {
           ))}
         </ul>
       </section>
-      {CATEGORIES.map((c) => {
+      {CATEGORIES.filter((c) => c !== "other").map((c) => {
         const files = game.assets.filter((a) => a.category === c);
         return (
           <section key={c}>
@@ -80,6 +81,20 @@ export default async function GamePage(p: Props) {
           </section>
         );
       })}
+      {!!others.length && (
+        <section>
+          <h2>{NAMES.other} <span className="muted">{others.length}</span></h2>
+          <p className="muted">Finished tiles and banners, screenshots, promo videos, animation frames and documents. They come with the kit download but do not count toward readiness.</p>
+          <details>
+            <summary>Show the list</summary>
+            <ul className="plain">
+              {others.map((a) => (
+                <li key={a.id}><a href={`/api/assets/${a.id}`} target="_blank" rel="noreferrer">{a.path.slice(6)}</a> <span className="muted">{facts(a)}</span></li>
+              ))}
+            </ul>
+          </details>
+        </section>
+      )}
       <section className="danger"><DeleteGame id={game.id} title={game.title} /></section>
     </>
   );

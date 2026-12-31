@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { mkdtemp, rm, readdir } from "node:fs/promises";
+import { mkdtemp, rm, readdir, writeFile } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { Readable } from "node:stream";
@@ -128,4 +128,27 @@ describe("library", () => {
     await lib.close(); lib = await openLibrary(path.join(dir, "data"));
     expect((await lib.listGames({ search: "zip me" }))).toHaveLength(1);
   });
+  it("takes a background from its folder name too", async () => {
+    const g = await newGame("Folder Background");
+    expect((await lib.saveAsset(g.id, "key-art/Backgrounds/base game.png", stream(await png()))).isBackground).toBe(true);
+    expect((await lib.saveAsset(g.id, "key-art/BKG2.png", stream(await png()))).isBackground).toBe(true);
+    expect((await lib.saveAsset(g.id, "key-art/Characters/wolf.png", stream(await png()))).isBackground).toBe(false);
+  });
+  it("keeps other files on the game page but out of the catalog's lists", async () => {
+    const g = await newGame("Many Files");
+    await lib.saveAsset(g.id, "other/Tiles/300 x 300.png", stream(await png()));
+    await lib.saveAsset(g.id, "logo/logo.png", stream(await png()));
+    expect((await lib.listGames({ search: "Many Files" }))[0].assets.map((a) => a.path)).toEqual(["logo/logo.png"]);
+    expect((await lib.getGame(g.slug))!.assets.map((a) => a.path)).toEqual(["logo/logo.png", "other/Tiles/300 x 300.png"]);
+  });
+});
+
+it("refuses to open a library that another running program has open", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "lock-"));
+  await writeFile(path.join(dir, "in-use"), String(process.ppid));
+  await expect(openLibrary(dir)).rejects.toThrow(/already open/);
+  await writeFile(path.join(dir, "in-use"), "999999999");
+  const l = await openLibrary(dir);
+  await l.close();
+  await rm(dir, { recursive: true, force: true });
 });

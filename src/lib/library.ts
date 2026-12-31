@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, rm } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -60,7 +60,7 @@ type AssetRow = {
 };
 
 const GAME_SELECT = `select g.*, p.name as provider, p.slug as provider_slug from games g join providers p on p.id = g.provider_id`;
-const looksLikeBackground = (file: string) => /(^|[^a-z])(bg|background|backdrop)([^a-z]|$)/i.test(path.posix.basename(file));
+const looksLikeBackground = (file: string) => /(^|[^a-z])(bg|bkg|backgrounds?|backdrop)([^a-z]|$)/i.test(file.replace(/([a-z])([A-Z])/g, "$1 $2"));
 
 const toAsset = (r: AssetRow): Asset => ({
   id: r.id, path: r.path, category: r.category, kind: r.kind, mime: r.mime, bytes: Number(r.bytes), width: r.width, height: r.height,
@@ -146,6 +146,12 @@ export class Library {
     if (asset.thumb_key) await this.storage.remove(asset.thumb_key);
   }
 
+  /** Path to content hash, to spot files that are already in a kit. */
+  async assetHashes(gameId: string): Promise<Map<string, string>> {
+    const found = await this.rows<{ path: string; storage_key: string }>("select path, storage_key from assets where game_id = $1", [gameId]);
+    return new Map(found.map((a) => [a.path, a.storage_key.split("/")[1]]));
+  }
+
   async deleteAsset(id: string) {
     const [gone] = await this.rows<AssetRow>("delete from assets where id = $1 returning *", [id]);
     if (gone) await this.dropUnused(gone);
@@ -164,11 +170,12 @@ export class Library {
 
   async listProviders() { return this.rows<{ slug: string; name: string }>("select slug, name from providers order by lower(name)"); }
 
+  /** Leaves out "other" files, which can run to thousands and do not affect readiness. */
   async listGames({ search = "", provider = "" }: { search?: string; provider?: string } = {}): Promise<Game[]> {
     const games = await this.rows<GameRow>(
       `${GAME_SELECT} where ($1 = '' or strpos(lower(g.title), lower($1)) > 0 or strpos(lower(p.name), lower($1)) > 0) and ($2 = '' or p.slug = $2)
        order by lower(g.title)`, [search.trim(), provider]);
-    const assets = await this.rows<AssetRow>("select * from assets where game_id = any($1::uuid[]) order by path", [games.map((g) => g.id)]);
+    const assets = await this.rows<AssetRow>("select * from assets where game_id = any($1::uuid[]) and category <> 'other' order by path", [games.map((g) => g.id)]);
     const byGame = Map.groupBy(assets, (a) => a.game_id);
     return games.map((g) => toGame(g, byGame.get(g.id) ?? []));
   }
@@ -208,7 +215,21 @@ export class Library {
   close() { return this.db.close(); }
 }
 
+/** The database allows one program at a time, so the app and the importer must not both have it open. */
+async function claim(dataDir: string) {
+  const file = path.join(dataDir, "in-use");
+  const pid = Number(await readFile(file, "utf8").catch(() => ""));
+  if (pid && pid !== process.pid) {
+    let running = true;
+    try { process.kill(pid, 0); } catch (e) { running = (e as NodeJS.ErrnoException).code === "EPERM"; }
+    if (running) throw new Error(`The library is already open in another program (process ${pid}). Stop the app or the import first. If nothing is running, delete ${file}.`);
+  }
+  await writeFile(file, String(process.pid));
+}
+
 export async function openLibrary(dataDir: string): Promise<Library> {
+  await mkdir(dataDir, { recursive: true });
+  await claim(dataDir);
   const temp = path.join(dataDir, "tmp");
   await rm(temp, { recursive: true, force: true });
   await mkdir(temp, { recursive: true });

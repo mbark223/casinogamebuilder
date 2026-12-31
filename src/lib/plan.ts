@@ -1,6 +1,6 @@
 // Turns the list of file paths a person picked into kits. Runs in the browser and on the server.
 
-export const CATEGORIES = ["logo", "key-art", "symbols", "reel", "audio", "recordings"] as const;
+export const CATEGORIES = ["logo", "key-art", "symbols", "reel", "audio", "recordings", "other"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export type PlannedFile = { source: string; path: string; category: Category };
@@ -13,6 +13,7 @@ const ALIASES: Record<string, Category> = {
   reel: "reel", reels: "reel",
   audio: "audio", sound: "audio", sounds: "audio",
   recording: "recordings", recordings: "recordings",
+  other: "other",
 };
 
 const categoryOf = (folder: string): Category | undefined =>
