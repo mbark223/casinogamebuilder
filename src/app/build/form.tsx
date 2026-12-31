@@ -1,11 +1,13 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { breakLines, plainLines, SIZES, type AdInput, type Layout, type SizeId } from "@/lib/ad-rules";
+import { useRef, useState } from "react";
+import { AD_FORMATS, breakLines, CREATOR, EXTRAS, FILMS, MAX_HOOK, plainLines, recordingNeeded, SIZES, type AdFormat, type AdInput, type Layout, type SizeId, type Structure } from "@/lib/ad-rules";
 
 export type Pic = { id: string; name: string; tall: boolean; clear: boolean };
 type Market = { id: string; name: string; offer: "required" | "never"; disclaimer: string; places: { name: string; live: boolean }[]; choices: { headline: string; terms: string; lines: string }[]; accents: string[] };
-export type FormData = { partner: string; gameId: string; markets: Market[]; art: Record<"logo" | "background" | "screen" | "character", Pic[]>; symbols: number; from: AdInput | null };
+export type FormData = { partner: string; gameId: string; markets: Market[]; art: Record<"logo" | "background" | "screen" | "character" | "symbol", Pic[]>; topSymbol: string; symbols: number; from: AdInput | null; recordings: Recording[]; clips: Clip[]; formats: { id: AdFormat; ready: boolean; missing: string }[] };
+type Recording = { id: string; name: string; seconds: number; width: number; height: number };
+type Clip = { id: string; name: string; seconds: number };
 
 function Pictures({ name, title, pics, value, set, none }: { name: string; title: string; pics: Pic[]; value: string; set: (id: string) => void; none?: string }) {
   if (!pics.length) return null;
@@ -19,6 +21,47 @@ function Pictures({ name, title, pics, value, set, none }: { name: string; title
   );
 }
 
+const time = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
+/** A video to scrub through, and a button that takes the moment it is stopped at. */
+function Moment({ src, start, most, set }: { src: string; start: number; most: number; set: (s: number) => void }) {
+  const video = useRef<HTMLVideoElement>(null), top = Math.max(0, Math.floor(most * 10) / 10);
+  const take = (s: number) => set(Math.min(top, Math.max(0, Math.round(s * 10) / 10)));
+  return (
+    <div className="moment">
+      <video ref={video} src={`${src}#t=${start}`} controls playsInline preload="metadata" />
+      <div>
+        <label><span>Starts at, in seconds</span><input type="number" min={0} max={top} step={0.1} value={start} onChange={(e) => take(Number(e.target.value))} onBlur={() => { if (video.current) video.current.currentTime = start; }} /></label>
+        <p><button type="button" className="button quiet" onClick={() => take(video.current?.currentTime ?? 0)}>Start where the video is now</button></p>
+        <p className="muted small">The latest start that leaves enough is {time(top)}.</p>
+      </div>
+    </div>
+  );
+}
+
+function Clips({ data, value, set }: { data: FormData; value: string; set: (c: Clip | null) => void }) {
+  const router = useRouter(), [agreed, setAgreed] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), pick = useRef<HTMLInputElement>(null);
+  async function call(work: () => Promise<Response>) {
+    setBusy(true); setError("");
+    try { const res = await work(); if (!res.ok) throw new Error((await res.json()).error); router.refresh(); } catch (e) { setError((e as Error).message || "That did not work. Try again."); }
+    setBusy(false);
+  }
+  return (
+    <>
+      {!!data.clips.length && <fieldset className="choices"><legend>Clips for this partner</legend>{data.clips.map((c) => <label key={c.id}><input type="radio" name="clip" checked={value === c.id} onChange={() => set(c)} /> {c.name} <span className="muted">{time(c.seconds)}</span></label>)}</fieldset>}
+      <div className="upload">
+        <label className="agree"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> The creator is 21 or older and has agreed to this use in ads</label>
+        <label><span>Add a creator&apos;s clip, mp4 or mov, upright if possible</span><input ref={pick} type="file" accept="video/mp4,video/quicktime,video/webm,.m4v" disabled={!agreed || busy} onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void call(() => fetch(`/api/creators?${new URLSearchParams({ partner: data.partner, name: file.name, agreed: "yes" })}`, { method: "PUT", body: file })).then(() => { if (pick.current) pick.current.value = ""; });
+        }} /></label>
+        {busy && <p className="muted" role="status">Working…</p>}
+        {error && <p className="warn" role="alert">{error}</p>}
+        {value && data.clips.some((c) => c.id === value) && <p><button type="button" className="button quiet" disabled={busy} onClick={() => { if (confirm("Remove this clip? Ads made with it can no longer be downloaded.")) { set(null); void call(() => fetch(`/api/creators/${value}`, { method: "DELETE" })); } }}>Remove the chosen clip</button></p>}
+      </div>
+    </>
+  );
+}
+
 export function AdForm({ data }: { data: FormData }) {
   const router = useRouter(), f = data.from;
   const start = data.markets.find((m) => m.id === f?.market) ?? data.markets.find((m) => m.places.some((p) => p.live)) ?? data.markets[0];
@@ -28,7 +71,14 @@ export function AdForm({ data }: { data: FormData }) {
   const [sizes, setSizes] = useState<SizeId[]>(f?.sizes ?? ["square", "story"]);
   const [layout, setLayout] = useState<Layout | "auto">(f?.layout ?? "auto");
   const [art, setArt] = useState(f?.art ?? { logo: data.art.logo[0]?.id ?? "", background: data.art.background[0]?.id ?? "", screen: data.art.screen[0]?.id ?? "", character: data.art.screen.length ? "" : data.art.character[0]?.id ?? "" });
+  const isReady = (id: AdFormat) => data.formats.some((x) => x.id === id && x.ready);
+  const [format, setFormat] = useState<AdFormat>(f && isReady(f.format) ? f.format : data.formats.find((x) => x.ready)!.id);
+  const [film, setFilm] = useState(f?.film.recording ? f.film : { ...EXTRAS.film, recording: data.recordings.find((r) => r.seconds >= 10)?.id ?? data.recordings[0]?.id ?? "" });
+  const [ugc, setUgc] = useState(f?.ugc ?? { ...EXTRAS.ugc, clip: data.clips[0]?.id ?? "", seconds: Math.min(EXTRAS.ugc.seconds, Math.floor(data.clips[0]?.seconds ?? 99)) }), [links, setLinks] = useState(f?.links ?? EXTRAS.links);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const moving = format === "video" || format === "ugc", fits: readonly SizeId[] = AD_FORMATS[format].sizes, chosen = sizes.filter((s) => fits.includes(s));
+  const recording = data.recordings.find((r) => r.id === film.recording), clip = data.clips.find((c) => c.id === ugc.clip), need = recordingNeeded({ format, film, ugc });
+  const ok = format === "playable" || (!!chosen.length && (!moving || (!!recording && film.start + need <= recording.seconds)) && (format !== "ugc" || !!clip));
   const m = data.markets.find((x) => x.id === copy.market)!, needsOffer = m.offer === "required";
   const saved = m.choices.findIndex((c) => c.headline === copy.headline && c.terms === copy.terms);
   const change = (part: Partial<typeof copy>) => setCopy((c) => ({ ...c, ...part }));
@@ -38,7 +88,7 @@ export function AdForm({ data }: { data: FormData }) {
     e.preventDefault();
     setBusy(true); setError("");
     try {
-      const res = await fetch("/api/built", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ partner: data.partner, gameId: data.gameId, ...copy, ...when, sizes, layout, art }) });
+      const res = await fetch("/api/built", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ partner: data.partner, gameId: data.gameId, ...copy, ...when, sizes: chosen, layout, art, format, film, ugc, links }) });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error);
       router.push(`/build?set=${body.set}`);
@@ -48,6 +98,9 @@ export function AdForm({ data }: { data: FormData }) {
 
   return (
     <form className="ad-form" onSubmit={build}>
+      <section><h2>Format</h2>
+        <ul className="kinds">{data.formats.map((x) => <li key={x.id}><label className={x.ready ? "" : "off"}><input type="radio" name="format" checked={format === x.id} disabled={!x.ready} onChange={() => setFormat(x.id)} /><span><b>{AD_FORMATS[x.id].name}</b><span>{x.ready ? AD_FORMATS[x.id].about : `This kit needs ${x.missing}`}</span></span></label></li>)}</ul>
+      </section>
       <section><h2>Market</h2>
         <div className="choices">{data.markets.map((x) => <label key={x.id}><input type="radio" name="market" checked={x.id === m.id} onChange={() => setCopy(fresh(x))} /> {x.name}</label>)}</div>
         <p className={needsOffer ? "rule" : "rule never"}>{needsOffer ? "Every ad needs an offer" : "Never use offer or reward wording"}</p>
@@ -59,7 +112,7 @@ export function AdForm({ data }: { data: FormData }) {
             <label><span>{needsOffer ? "Saved offers" : "Headlines in use"}</span><select value={saved} onChange={(e) => { const c = m.choices[Number(e.target.value)]; if (c) change(c); }}>
               {saved < 0 && <option value={-1}>Your own</option>}{m.choices.map((c, i) => <option key={c.headline} value={i}>{c.headline}</option>)}</select></label>
             <label><span>Headline</span><input value={copy.headline} maxLength={200} required onChange={(e) => change({ headline: e.target.value, lines: breakLines(e.target.value, m.accents) })} /></label>
-            <label><span>Button text, if you want one</span><input value={copy.cta} maxLength={40} onChange={(e) => change({ cta: e.target.value })} /></label>
+            <label><span>{format === "playable" ? "Button text on the end card" : "Button text, if you want one"}</span><input value={copy.cta} placeholder={format === "playable" ? "Play Now" : undefined} maxLength={40} onChange={(e) => change({ cta: e.target.value })} /></label>
             {needsOffer && <label><span>Promo code, if there is one</span><input value={copy.code} maxLength={30} onChange={(e) => change({ code: e.target.value })} /></label>}
             <div className="two"><label><span>Starts</span><input type="date" value={when.starts} onChange={(e) => setWhen({ ...when, starts: e.target.value })} /></label><label><span>Ends</span><input type="date" value={when.ends} onChange={(e) => setWhen({ ...when, ends: e.target.value })} /></label></div>
           </div>
@@ -71,17 +124,43 @@ export function AdForm({ data }: { data: FormData }) {
           </div>
         </div>
       </section>
+      {format === "ugc" && <section><h2>Creator&apos;s clip</h2>
+        <Clips data={data} value={ugc.clip} set={(c) => setUgc({ ...ugc, clip: c?.id ?? "", start: 0, seconds: Math.min(EXTRAS.ugc.seconds, Math.floor(c?.seconds ?? 99)) })} />
+        {clip && <Moment key={clip.id} src={`/api/creators/${clip.id}`} start={ugc.start} most={clip.seconds - ugc.seconds} set={(start) => setUgc({ ...ugc, start })} />}
+        <div className="two">
+          <label><span>Seconds of the clip to use</span><input type="number" min={CREATOR.min} max={Math.min(CREATOR.max, Math.floor(clip?.seconds ?? CREATOR.max))} step={0.5} value={ugc.seconds} onChange={(e) => setUgc({ ...ugc, seconds: Number(e.target.value) })} /></label>
+          <label><span>Caption over the first three seconds, if you want one</span><input value={ugc.hook} maxLength={MAX_HOOK} onChange={(e) => setUgc({ ...ugc, hook: e.target.value })} /></label>
+        </div>
+        <p className="muted small">The game is cut in partway through, and the ad ends on the headline and the game. The clip&apos;s own sound is kept.{needsOffer ? "" : " The creator can't mention offers or rewards in this market, and the app can't hear that for you."}</p>
+      </section>}
+      {moving && <section><h2>Gameplay recording</h2>
+        <label><span>Recording from the kit</span><select value={film.recording} onChange={(e) => setFilm({ ...film, recording: e.target.value, start: 0 })}>{data.recordings.map((r) => <option key={r.id} value={r.id} disabled={r.seconds < need}>{r.name}, {time(r.seconds)}, {r.width} × {r.height}</option>)}</select></label>
+        {recording && <Moment key={recording.id} src={`/api/assets/${recording.id}`} start={film.start} most={recording.seconds - need} set={(start) => setFilm({ ...film, start })} />}
+        <p className="muted small">The ad uses {need.toFixed(1)} seconds from there. Pick a stretch that shows only the game, without a browser window or test menus.</p>
+        {format === "video" && <>
+          <fieldset className="choices"><legend>Structure</legend>{(Object.keys(FILMS) as Structure[]).map((id) => <label key={id}><input type="radio" name="structure" checked={film.structure === id} onChange={() => setFilm({ ...film, structure: id })} /> {FILMS[id].name}, {FILMS[id].seconds} seconds <span className="muted">{FILMS[id].about}</span></label>)}</fieldset>
+          <label className="agree"><input type="checkbox" checked={film.sound} onChange={(e) => setFilm({ ...film, sound: e.target.checked })} /> Keep the game&apos;s sound</label></>}
+      </section>}
+      {format === "playable" && <section><h2>Store links</h2>
+        <div className="two">
+          <label><span>App Store</span><input type="url" value={links.ios} placeholder="https://apps.apple.com/…" onChange={(e) => setLinks({ ...links, ios: e.target.value })} /></label>
+          <label><span>Google Play</span><input type="url" value={links.android} placeholder="https://play.google.com/…" onChange={(e) => setLinks({ ...links, android: e.target.value })} /></label>
+        </div>
+        <p className="muted small">The files for ironSource, Unity, AppLovin and Snapchat need both. Meta and Moloco use the link set in the campaign.</p>
+      </section>}
       <section><h2>Pictures from the kit</h2>
-        <Pictures name="screen" title="Game screenshot, shown on a phone" pics={data.art.screen} value={art.screen} set={(screen) => setArt({ ...art, screen })} none={data.symbols ? "None, use the reel symbols" : undefined} />
-        {!data.art.screen.length && <p className="muted">This kit has no gameplay screenshots, so the ad shows the reel symbols instead of a phone.</p>}
+        {format === "static" && <><Pictures name="screen" title="Game screenshot, shown on a phone" pics={data.art.screen} value={art.screen} set={(screen) => setArt({ ...art, screen })} none={data.symbols ? "None, use the reel symbols" : undefined} />
+        {!data.art.screen.length && <p className="muted">This kit has no gameplay screenshots, so the ad shows the reel symbols instead of a phone.</p>}</>}
         <Pictures name="background" title="Background" pics={data.art.background} value={art.background} set={(background) => setArt({ ...art, background })} />
         <Pictures name="logo" title="Game logo" pics={data.art.logo} value={art.logo} set={(logo) => setArt({ ...art, logo })} />
-        <Pictures name="character" title="Character" pics={data.art.character} value={art.character} set={(character) => setArt({ ...art, character })} none="None" />
+        {format === "static" && <Pictures name="character" title="Character" pics={data.art.character} value={art.character} set={(character) => setArt({ ...art, character })} none="None" />}
+        {format === "playable" && <><Pictures name="symbol" title="Symbol that lines up on the last spin" pics={data.art.symbol} value={art.symbol || data.topSymbol} set={(symbol) => setArt({ ...art, symbol })} /><p className="muted small">Pick one that pays in the real game. The reel frame and the other symbols are picked from the kit for you.</p></>}
       </section>
-      <section><h2>Sizes and layout</h2>
-        <fieldset className="choices"><legend>Sizes</legend>{Object.entries(SIZES).map(([id, s]) => <label key={id}><input type="checkbox" checked={sizes.includes(id as SizeId)} onChange={() => setSizes(toggle(sizes, id as SizeId))} /> {s.name} <span className="muted">{s.width} × {s.height}</span></label>)}</fieldset>
-        <fieldset className="choices"><legend>Layout</legend>{([["auto", "Fit the screenshot"], ["side", "Headline beside the phone"], ["panel", "Headline on the brand panel"]] as const).map(([id, name]) => <label key={id}><input type="radio" name="layout" checked={layout === id} onChange={() => setLayout(id)} /> {name}</label>)}</fieldset>
-        <button className="button" disabled={busy || !sizes.length}>{busy ? "Building…" : sizes.length === 1 ? "Build 1 ad" : `Build ${sizes.length} ads`}</button>
+      <section><h2>{format === "playable" ? "Build" : "Sizes and layout"}</h2>
+        {format === "playable" ? <p>One page that fits any phone, upright or sideways: three spins set in advance, then the end card.</p> : <fieldset className="choices"><legend>Sizes</legend>{Object.entries(SIZES).filter(([id]) => fits.includes(id as SizeId)).map(([id, s]) => <label key={id}><input type="checkbox" checked={sizes.includes(id as SizeId)} onChange={() => setSizes(toggle(sizes, id as SizeId))} /> {s.name} <span className="muted">{s.width} × {s.height}</span></label>)}</fieldset>}
+        {(format === "static" || format === "ugc" || (format === "video" && film.structure === "cut")) && <fieldset className="choices"><legend>{format === "static" ? "Layout" : "Layout of the ending"}</legend>{([["auto", "Fit the screenshot"], ["side", "Headline beside the phone"], ["panel", "Headline on the brand panel"]] as const).map(([id, name]) => <label key={id}><input type="radio" name="layout" checked={layout === id} onChange={() => setLayout(id)} /> {name}</label>)}</fieldset>}
+        <button className="button" disabled={busy || !ok}>{busy ? "Building…" : format === "playable" || chosen.length === 1 ? "Build 1 ad" : `Build ${chosen.length} ads`}</button>
+        {moving && <p className="muted small">Each video takes about half a minute to a minute to make, one after another. You can leave the page.</p>}
         {error && <p className="warn" role="alert">{error}</p>}
       </section>
     </form>

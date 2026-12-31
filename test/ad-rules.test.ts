@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { breakLines, checkDrawn, checkInput, plainLines, type AdInput, type Drawn } from "@/lib/ad-rules";
+import { breakLines, checkDrawn, checkInput, EXTRAS, plainLines, recordingNeeded, type AdInput, type Drawn } from "@/lib/ad-rules";
 import { parseBrand } from "@/lib/brand";
 
 const terms = "New players only. Must be 21+ and in MI or NJ. 100 Bonus Spins per day. Full terms at example.com. Void where prohibited. Call 1-800-GAMBLER.";
@@ -9,10 +9,30 @@ const brand = parseBrand({ slug: "acme", name: "Acme Casino", markets: [
 ] });
 const us = (part: Partial<AdInput> = {}): AdInput => {
   const headline = part.headline ?? "500 Bonus Spins";
-  return { partner: "acme", gameId: "g", market: "us", places: ["Michigan"], headline, lines: breakLines(headline), terms, code: "", cta: "", starts: "", ends: "", sizes: ["square"], layout: "auto", art: { logo: "", background: "", screen: "", character: "" }, ...part };
+  return { partner: "acme", gameId: "g", market: "us", places: ["Michigan"], headline, lines: breakLines(headline), terms, code: "", cta: "", starts: "", ends: "", sizes: ["square"], layout: "auto", art: { logo: "", background: "", screen: "", character: "" }, ...EXTRAS, ...part };
 };
 const on = (part: Partial<AdInput> = {}) => us({ market: "on", places: ["Ontario"], terms: "", headline: "Play Your Favourites", ...part });
 const problems = (i: AdInput, live = ["Michigan", "New Jersey", "Ontario"]) => checkInput(i, brand, live, "2027-01-10").problems.join(" ");
+
+describe("formats", () => {
+  const ugc = (hook: string) => ({ format: "ugc" as const, ugc: { clip: "c", start: 0, seconds: 8, hook } });
+  it("holds offer wording in a caption where offers are never allowed", () => {
+    expect(problems(on(ugc("I got free spins")))).toMatch(/offer or reward/);
+    expect(problems(on(ugc("My favourite game tonight")))).toBe("");
+    // The caption is only on UGC, so one left over from an earlier choice does not count.
+    expect(problems(on({ ...ugc("free spins"), format: "video" }))).toBe("");
+  });
+  it("always asks someone to listen to UGC", () => { expect(checkInput(on(ugc("")), brand, ["Ontario"], "2027-01-10").notes.join()).toMatch(/Listen/); });
+  it("takes only real store links", () => {
+    const link = (ios: string) => problems(on({ format: "playable", links: { ios, android: "" } }));
+    expect(link("https://apps.apple.com/us/app/x/id1")).toBe("");
+    for (const bad of ["https://example.com/", "javascript:alert(1)", "http://apps.apple.com/x", "https://apps.apple.com.evil.test/"]) expect(link(bad)).toMatch(/App Store link/);
+  });
+  it("knows how much gameplay each structure uses", () => {
+    expect(recordingNeeded({ ...EXTRAS, format: "video" })).toBeCloseTo(9.3);
+    expect(recordingNeeded({ ...EXTRAS, format: "ugc" })).toBeCloseTo(8.7);
+  });
+});
 
 describe("words, dates and places", () => {
   it("passes a saved offer and an Ontario headline", () => {

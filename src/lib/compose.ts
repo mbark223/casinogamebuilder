@@ -2,7 +2,7 @@
 // the only things drawn from scratch are the text, the disclaimer band, the brand panel and the phone's outline.
 import { existsSync } from "node:fs";
 import path from "node:path";
-import { createCanvas, GlobalFonts, loadImage, type Image, type SKRSContext2D } from "@napi-rs/canvas";
+import { createCanvas, GlobalFonts, loadImage, type Canvas, type Image, type SKRSContext2D } from "@napi-rs/canvas";
 import sharp from "sharp";
 import { SIZES, termsFor, type AdInput, type Drawn, type Layout, type SizeId } from "./ad-rules";
 import type { Brand, Market } from "./brand";
@@ -12,10 +12,10 @@ export type Sources = {
   logo: Picture; background: Picture; screen: Picture | null; character: Picture | null; symbols: Picture[];
   brandLogo: Picture; badge: Picture | null;
 };
-type Box = { x: number; y: number; w: number; h: number };
-type Art = { img: Image; w: number; h: number };
+export type Box = { x: number; y: number; w: number; h: number };
+export type Art = { img: Image; w: number; h: number };
 type Fonts = { head: string; text: string; bold: string; help: string };
-type Loaded = Record<"logo" | "background" | "brandLogo", Art> & Record<"screen" | "character" | "badge", Art | null> & { symbols: Art[]; tint: [number, number, number] };
+export type Loaded = Record<"logo" | "background" | "brandLogo", Art> & Record<"screen" | "character" | "badge", Art | null> & { symbols: Art[]; tint: [number, number, number] };
 
 const FILES = { head: "montserrat/files/montserrat-latin-800-normal.woff2", text: "montserrat/files/montserrat-latin-500-normal.woff2", bold: "montserrat/files/montserrat-latin-700-normal.woff2", help: "barlow-condensed/files/barlow-condensed-latin-700-normal.woff2" };
 /** The partner's own licensed fonts, if someone has put them in data/fonts/<partner>/ as head, text, bold and help. */
@@ -28,10 +28,14 @@ export function ownFonts(dataDir: string, partner: string): Partial<Fonts> {
   return found;
 }
 const registered = new Set<string>();
+export function fontFiles(dataDir: string, partner: string): Fonts {
+  const own = ownFonts(dataDir, partner);
+  return Object.fromEntries((["head", "text", "bold", "help"] as const).map((k) => [k, own[k] ?? path.join(/* turbopackIgnore: true */ process.cwd(), "node_modules/@fontsource", FILES[k])])) as Fonts;
+}
 function fontsFor(dataDir: string, partner: string): Fonts {
-  const own = ownFonts(dataDir, partner), names = {} as Fonts;
+  const own = ownFonts(dataDir, partner), files = fontFiles(dataDir, partner), names = {} as Fonts;
   for (const k of ["head", "text", "bold", "help"] as const) {
-    const file = own[k] ?? path.join(/* turbopackIgnore: true */ process.cwd(), "node_modules/@fontsource", FILES[k]);
+    const file = files[k];
     names[k] = `ad-${own[k] ? partner : "stand-in"}-${k}`;
     if (registered.has(names[k])) continue;
     if (!GlobalFonts.registerFromPath(file, names[k])) throw new Error(`The font ${file} could not be loaded.`);
@@ -55,11 +59,24 @@ export async function loadSources(s: Sources): Promise<Loaded> {
   return { logo, background, brandLogo, screen, character, badge, symbols, tint: [data[0], data[1], data[2]] };
 }
 
-const color = (b: Brand, name: RegExp, otherwise: string) => b.colors.find((c) => name.test(c.name))?.hex ?? otherwise;
+export const color = (b: Brand, name: RegExp, otherwise: string) => b.colors.find((c) => name.test(c.name))?.hex ?? otherwise;
 const fitIn = (a: { w: number; h: number }, b: Box): Box => {
   const k = Math.min(b.w / a.w, b.h / a.h), w = a.w * k, h = a.h * k;
   return { x: b.x + (b.w - w) / 2, y: b.y + (b.h - h) / 2, w, h };
 };
+
+export const panelColors = (b: Brand) => {
+  const plain = color(b, /disclaimer|band/i, "#333333");
+  return { from: color(b, /^red orange$/i, plain), to: color(b, /^orange$/i, plain) };
+};
+export function fillPanel(c: SKRSContext2D, p: Box & { r: number; from: string; to: string }) {
+  const g = c.createLinearGradient(p.x, Math.max(0, p.y), p.x + p.w, p.y + p.h);
+  g.addColorStop(0, p.from); g.addColorStop(1, p.to);
+  c.save();
+  c.shadowColor = "rgba(0,0,0,.5)"; c.shadowBlur = 40; c.shadowOffsetY = 10;
+  c.fillStyle = g; c.beginPath(); c.roundRect(p.x, p.y, p.w, p.h, p.r); c.fill();
+  c.restore();
+}
 
 /** Where each size keeps its text, and how large its small print starts out. */
 const FOOT: Record<SizeId, { left: number; right: number; bottom: number; terms: number; help: number; top: number }> = {
@@ -70,10 +87,32 @@ const FOOT: Record<SizeId, { left: number; right: number; bottom: number; terms:
   landscape: { left: 36, right: 36, bottom: 16, terms: 15.5, help: 25, top: 36 },
 };
 
-export async function composeAd(o: { input: AdInput; size: SizeId; brand: Brand; market: Market; art: Loaded; dataDir: string }): Promise<{ png: Buffer; drawn: Drawn }> {
+/** Back to front. Video moves these around; a static is all of them flattened. */
+const PARTS = ["scene", "panel", "copy", "phone", "game", "band"] as const;
+export type Part = (typeof PARTS)[number];
+export type Layers = {
+  parts: Record<Part, Canvas>; drawn: Drawn; width: number; height: number; bandTop: number;
+  panel: (Box & { r: number; from: string; to: string }) | null;
+  /** The brand logo and headline together. */
+  copy: Box;
+  phone: (Box & { edge: number; r: number }) | null; gameLogo: Box; gameArea: Box;
+};
+type Drawing = { input: AdInput; size: SizeId; brand: Brand; market: Market; art: Loaded; dataDir: string };
+
+export async function composeAd(o: Drawing): Promise<{ png: Buffer; drawn: Drawn }> {
+  const l = drawLayers(o), canvas = createCanvas(l.width, l.height), c = canvas.getContext("2d");
+  for (const p of PARTS) c.drawImage(l.parts[p], 0, 0);
+  return { png: await sharp(await canvas.encode("png")).png({ compressionLevel: 9 }).toBuffer(), drawn: l.drawn };
+}
+
+export function drawLayers(o: Drawing): Layers {
   const { input, brand, market, art } = o, { width: W, height: H } = SIZES[o.size], foot = FOOT[o.size];
-  const canvas = createCanvas(W, H), c = canvas.getContext("2d");
-  c.imageSmoothingQuality = "high";
+  const parts = Object.fromEntries(PARTS.map((p) => [p, createCanvas(W, H)])) as Record<Part, Canvas>;
+  let c = parts.scene.getContext("2d");
+  const on = (p: Part) => { c = parts[p].getContext("2d"); c.imageSmoothingQuality = "high"; };
+  on("scene");
+  const none: Box = { x: 0, y: 0, w: 0, h: 0 };
+  let panelBox: Layers["panel"] = null, copyBox = none, phoneBox: Layers["phone"] = null, logoBox = none, gameArea = none;
   const f = fontsFor(o.dataDir, brand.slug);
   const tall = art.screen ? art.screen.h > art.screen.w : false;
   const layout: Layout = o.size === "landscape" ? "side" : input.layout !== "auto" ? input.layout : tall ? "side" : "panel";
@@ -96,9 +135,10 @@ export async function composeAd(o: { input: AdInput; size: SizeId; brand: Brand;
   scene();
   if (layout === "side") side(); else panel();
   drawBand();
-  return { png: await sharp(await canvas.encode("png")).png({ compressionLevel: 9 }).toBuffer(), drawn };
+  return { parts, drawn, width: W, height: H, bandTop, panel: panelBox, copy: copyBox, phone: phoneBox, gameLogo: logoBox, gameArea };
 
   function drawBand() {
+    on("band");
     c.fillStyle = color(brand, /disclaimer|band/i, "#111111");
     c.fillRect(0, bandTop, W, H - bandTop);
     c.fillStyle = "#fff";
@@ -124,8 +164,10 @@ export async function composeAd(o: { input: AdInput; size: SizeId; brand: Brand;
   }
 
   function side() {
+    on("copy");
     const usable = W - (o.size === "tiktok" ? foot.right - 40 : 0), wide = o.size === "landscape";
     const colW = wide ? W * 0.4 : usable * 0.415, left: Box = { x: foot.left + (wide ? 6 : 10), y: foot.top, w: colW, h: bandTop - foot.top - (wide ? 26 : 50) };
+    copyBox = left;
     const story = H > W * 1.5, logoH = story ? left.h * 0.25 : left.h * (wide ? 0.34 : 0.32);
     const mark = fitIn(art.brandLogo, { x: left.x + left.w * 0.12, y: left.y, w: left.w * 0.76, h: logoH });
     put(art.brandLogo, { ...mark, y: left.y }, "brand logo");
@@ -144,11 +186,12 @@ export async function composeAd(o: { input: AdInput; size: SizeId; brand: Brand;
 
   function panel() {
     const story = H > W * 1.5, tiktok = o.size === "tiktok", pw = W * (tiktok ? 0.76 : 0.8), px = tiktok ? foot.left - 10 : (W - pw) / 2, ph = story ? foot.top + W * 0.32 : H * (H > W ? 0.3 : 0.335);
-    const g = c.createLinearGradient(px, 0, px + pw, ph);
-    g.addColorStop(0, color(brand, /^red orange$/i, color(brand, /disclaimer|band/i, "#333333")));
-    g.addColorStop(1, color(brand, /^orange$/i, color(brand, /disclaimer|band/i, "#333333")));
-    shadow(40, 10); c.fillStyle = g; c.beginPath(); c.roundRect(px, -60, pw, ph + 60, 44); c.fill(); flat();
+    on("panel");
+    const p = panelBox = { x: px, y: -60, w: pw, h: ph + 60, r: 44, ...panelColors(brand) };
+    fillPanel(c, p);
+    on("copy");
     const top = story ? foot.top : 50, inside: Box = { x: px + pw * 0.06, y: top, w: pw * 0.88, h: ph - top - 48 };
+    copyBox = inside;
     const mark = fitIn(art.brandLogo, { x: inside.x, y: inside.y, w: inside.w * 0.4, h: inside.h });
     put(art.brandLogo, mark, "brand logo");
     headline({ x: inside.x + inside.w * 0.47, y: inside.y, w: inside.w * 0.53, h: inside.h }, "middle", false);
@@ -159,6 +202,8 @@ export async function composeAd(o: { input: AdInput; size: SizeId; brand: Brand;
   /** The game's logo over a phone showing the real game, or over its symbols when the kit has no screenshot. */
   function game(b: Box, cut: boolean) {
     const s = art.screen;
+    gameArea = b;
+    on("game");
     if (!s) return symbols(b);
     const up = s.h > s.w, ratio = Math.min(2.17, Math.max(1.5, up ? s.h / s.w : s.w / s.h));
     const [lw, lh] = [b.w * (up || b.h > b.w ? 1 : 0.72), b.h * (up ? 0.24 : b.h > b.w ? 0.34 : 0.36)];
@@ -178,7 +223,11 @@ export async function composeAd(o: { input: AdInput; size: SizeId; brand: Brand;
       phone = { x: b.x + (b.w - w) / 2, y: start + spare / 2, w, h };
       logo.y += spare / 2;
     }
+    phoneBox = { ...phone, edge: Math.min(phone.w, phone.h) * 0.03, r: Math.min(phone.w, phone.h) * 0.12 };
+    logoBox = logo;
+    on("phone");
     handset(s, phone);
+    on("game");
     shadow(26, 8); put(art.logo, logo, "game logo"); flat();
   }
 
@@ -196,6 +245,7 @@ export async function composeAd(o: { input: AdInput; size: SizeId; brand: Brand;
     const who = art.character && !drawn.images.includes("character") ? art.character : null;
     const logo = fitIn(art.logo, { x: b.x, y: b.y, w: b.w, h: b.h * (who ? 0.4 : 0.52) });
     logo.y = b.y + b.h * 0.04;
+    logoBox = logo;
     const all = art.symbols.slice(0, who ? 2 : b.w > b.h * 1.4 ? 5 : 3), cells = who ? 3 : all.length, rowH = b.h * (who ? 0.28 : 0.32), cell = b.w / cells, y = b.y + b.h - rowH - b.h * 0.04;
     if (who) { const h: Box = fitIn(who, { x: b.x, y: logo.y + logo.h, w: b.w, h: b.y + b.h - logo.y - logo.h }); shadow(26, 8); put(who, h, "character"); flat(); }
     shadow(22, 8);
@@ -253,6 +303,21 @@ export async function composeAd(o: { input: AdInput; size: SizeId; brand: Brand;
     }
     c.textAlign = "left";
   }
+}
+
+/** The caption over a creator's first seconds: dark words on white bars, clear of what the app covers. */
+export function drawHook(text: string, size: SizeId, bandTop: number, dataDir: string, partner: string): Canvas {
+  const { width: W, height: H } = SIZES[size], canvas = createCanvas(W, H), c = canvas.getContext("2d"), f = fontsFor(dataDir, partner);
+  const px = W * 0.058, room = W - 2 * Math.max(FOOT[size].left, FOOT[size].right) - px;
+  c.font = `${px}px "${f.bold}"`; c.textAlign = "center"; c.textBaseline = "alphabetic";
+  const lines = [""];
+  for (const word of text.split(/\s+/)) { const longer = `${lines.at(-1)} ${word}`.trim(); if (lines.at(-1) && c.measureText(longer).width > room) lines.push(word); else lines[lines.length - 1] = longer; }
+  const step = px * 1.5, top = bandTop * 0.9 - lines.length * step;
+  c.fillStyle = "#fff";
+  lines.forEach((l, i) => { const w = c.measureText(l).width + px; c.beginPath(); c.roundRect((W - w) / 2, top + i * step, w, step + 1, px * 0.25); c.fill(); });
+  c.fillStyle = "#111";
+  lines.forEach((l, i) => c.fillText(l, W / 2, top + i * step + px * 1.1));
+  return canvas;
 }
 
 type Word = { role: "terms" | "help"; text: string; font: string; px: number; x: number; y: number };

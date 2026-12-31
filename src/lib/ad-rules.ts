@@ -12,6 +12,32 @@ export const SIZES = {
 } as const;
 export type SizeId = keyof typeof SIZES;
 export type Layout = "side" | "panel";
+/** A playable is one page that fills whatever screen it is on. */
+export const sizeOf = (id: string): { name: string; about: string } => {
+  const s = SIZES[id as SizeId];
+  return s ? { name: s.name, about: `${s.width} × ${s.height}` } : { name: "Playable", about: "fits any screen" };
+};
+
+export const AD_FORMATS = {
+  static: { name: "Static", about: "Pictures in up to five sizes", sizes: ["square", "portrait", "story", "tiktok", "landscape"] },
+  video: { name: "Video", about: "A real gameplay recording with the offer", sizes: ["square", "portrait", "story", "tiktok"] },
+  ugc: { name: "UGC", about: "Your creator's clip with the game cut in", sizes: ["square", "story", "tiktok"] },
+  playable: { name: "Playable", about: "Tap to spin, then an end card", sizes: [] },
+} as const satisfies Record<string, { name: string; about: string; sizes: readonly SizeId[] }>;
+export type AdFormat = keyof typeof AD_FORMATS;
+
+/** Seconds. The recording starts at `play` and is on screen until the end. */
+export const FILMS = {
+  panel: { name: "Offer first", about: "The headline fills the screen, then moves up while the game plays", seconds: 12, play: 2.7 },
+  cut: { name: "Game first", about: "The game plays, then a fast cut to the headline", seconds: 7, play: 0 },
+} as const;
+export type Structure = keyof typeof FILMS;
+export const END_CARD = 3.5;
+/** In UGC, the game is cut in this far through the creator's clip. */
+export const CUT_IN = 0.35;
+/** How much of the gameplay recording an ad uses, in seconds. */
+export const recordingNeeded = (i: Pick<AdInput, "format" | "film" | "ugc">) => (i.format === "ugc" ? i.ugc.seconds * (1 - CUT_IN) + END_CARD : FILMS[i.film.structure].seconds - FILMS[i.film.structure].play);
+export const MAX_HOOK = 60, CREATOR = { min: 3, max: 60 };
 
 export type AdInput = {
   partner: string; gameId: string; market: string;
@@ -25,7 +51,18 @@ export type AdInput = {
   starts: string; ends: string;
   sizes: SizeId[]; layout: Layout | "auto";
   /** Ids of files in the game's kit. An empty screen shows the game's symbols instead of a phone. */
-  art: { logo: string; background: string; screen: string; character: string };
+  art: { logo: string; background: string; screen: string; character: string; /** Playables: the symbol that lines up on the last spin. */ symbol?: string };
+  format: AdFormat;
+  /** The gameplay recording in videos and UGC. Times are in seconds. */
+  film: { recording: string; start: number; structure: Structure; sound: boolean };
+  /** The creator's clip, how much of it to use, and a caption over its first seconds. */
+  ugc: { clip: string; start: number; seconds: number; hook: string };
+  /** Where a playable's button leads. */
+  links: { ios: string; android: string };
+};
+/** What ads saved before a format existed leave out. */
+export const EXTRAS: Pick<AdInput, "format" | "film" | "ugc" | "links"> = {
+  format: "static", film: { recording: "", start: 0, structure: "panel", sound: true }, ugc: { clip: "", start: 0, seconds: 8, hook: "" }, links: { ios: "", android: "" },
 };
 
 /** What the picture really holds, written down as it is drawn. */
@@ -75,7 +112,7 @@ export function checkInput(input: AdInput, brand: Brand, live: string[], today: 
   const foreign = input.places.filter((p) => !placesOf(m).includes(p));
   if (foreign.length) problems.push(`${and(foreign)} is not part of ${m.name}.`);
 
-  const copy = [input.headline, input.lines, input.cta, input.code].join(" ");
+  const copy = [input.headline, input.lines, input.cta, input.code, input.format === "ugc" ? input.ugc.hook : ""].join(" ");
   if (!squash(input.headline)) problems.push("Add a headline.");
   if (letters(plainLines(input.lines).join(" ")) !== letters(input.headline)) problems.push("The line breaks no longer match the headline.");
   const odd = [...new Set((copy + input.terms).match(/[^\n\x20-\x7e\u00a0-\u00ff‘’“”–—•™…€]/gu) ?? [])];
@@ -101,6 +138,12 @@ export function checkInput(input: AdInput, brand: Brand, live: string[], today: 
       if (amounts.length) notes.push(`${and(amounts)} is in the headline but not in the terms. Check that the terms add up to it.`);
       notes.push("This offer is not one of the saved offers, so check its terms against the approved ones.");
     }
+  }
+
+  if (input.format === "ugc") notes.push(`Nothing here can hear what the creator says. Listen to the whole ad before approving it${m.offer === "never" ? ", for offer or reward wording above all" : ""}.`);
+  if (input.format === "playable") {
+    const wrong = [["App Store", input.links.ios, "apps.apple.com"], ["Google Play", input.links.android, "play.google.com"]].filter(([, url, host]) => url && !(URL.canParse(url) && new URL(url).protocol === "https:" && new URL(url).host === host));
+    for (const [store, , host] of wrong) problems.push(`The ${store} link has to start with https://${host}/.`);
   }
 
   if (input.starts && input.ends && input.ends < input.starts) problems.push("The end date is before the start date.");

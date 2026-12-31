@@ -196,6 +196,7 @@ export class Library {
     return a ? {
       asset: toAsset(a),
       open: (range?: { start: number; end: number }) => this.storage.open(a.storage_key, range),
+      local: () => this.storage.local(a.storage_key),
       openThumb: a.thumb_key ? () => this.storage.open(a.thumb_key!) : null,
     } : null;
   }

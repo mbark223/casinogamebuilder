@@ -1,11 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { createReadStream } from "node:fs";
+import installed from "@ffmpeg-installer/ffmpeg";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { Readable } from "node:stream";
 import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { breakLines, SIZES, type SizeId } from "@/lib/ad-rules";
-import { artFor, buildAds, builtFile, listBuilt, parseInput, setApproved, setLive } from "@/lib/built";
+import { allDrawn, artFor, buildAds, builtFile, listBuilt, parseInput, setApproved, setLive } from "@/lib/built";
+import { deleteClip, saveClip } from "@/lib/creators";
 import { openLibrary, type Library } from "@/lib/library";
 
 let dir: string, data: string, lib: Library, game: string;
@@ -79,5 +83,56 @@ describe("building ads", () => {
     expect(ad.problems.join()).toMatch(/smaller than|fit/);
     const fake = (await lib.saveGame({ provider: "IGT", title: "Stand In", placeholder: true })).id;
     await expect(buildAds(lib, data, { ...input(), gameId: fake })).rejects.toThrow(/placeholder/i);
+  });
+});
+
+describe("videos, UGC and playables", () => {
+  let clip: string;
+  const video = async (name: string, seconds: number, size: string) => {
+    const file = path.join(dir, name);
+    execFileSync(installed.path, ["-v", "error", "-f", "lavfi", "-i", `testsrc2=s=${size}:r=30:d=${seconds}`, "-f", "lavfi", "-i", `sine=d=${seconds}`, "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", file]);
+    return file;
+  };
+  const frame = () => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600">${[200, 600, 1000].map((x) => `<ellipse cx="${x}" cy="300" rx="150" ry="220" fill="none" stroke="#0a0" stroke-width="40"/>`).join("")}</svg>`)).png().toBuffer();
+  beforeAll(async () => {
+    await expect(buildAds(lib, data, input({ format: "video", sizes: ["square"] }))).rejects.toThrow(/not ready for video.*recording/);
+    await lib.saveAsset(game, "recordings/play.mp4", createReadStream(await video("play.mp4", 11, "640x360")));
+    await lib.saveAsset(game, "reel/frame.png", Readable.from([await frame()]));
+    await lib.saveAsset(game, "key-art/bg.png", Readable.from([await pic(1600, 1200)]));
+    for (const n of "defgh") await lib.saveAsset(game, `symbols/${n}.png`, Readable.from([await cut(300, 300)]));
+    const file = await video("creator.mp4", 4, "360x640"), save = (agreed: boolean) => saveClip(lib, data, { partner: "acme", name: "creator.mp4", agreed }, createReadStream(file));
+    await expect(save(false)).rejects.toThrow(/21 or older/);
+    clip = (await save(true)).id;
+  }, 60_000);
+
+  it("draws a video after answering, with the disclaimer unchanged to the end", async () => {
+    const [waiting] = await build({ format: "video", sizes: ["square", "landscape"], film: { structure: "cut" } });
+    expect(waiting.state).toBe("making");
+    await expect(setApproved(lib, data, waiting.id, true)).rejects.toThrow(/not finished/);
+    await allDrawn();
+    const ads = await listBuilt(lib, { setId: waiting.setId });
+    expect(ads.map((a) => [a.size, a.state, a.problems])).toEqual([["square", "done", []]]);
+    await setApproved(lib, data, ads[0].id, true);
+    expect((await builtFile(lib, data, ads[0].id, true))!.name).toMatch(/_video_square_1080x1080_.*mp4$/);
+  }, 120_000);
+  it("refuses a starting point too close to the end of the recording", async () => {
+    await expect(build({ format: "video", sizes: ["square"], film: { start: 5 } })).rejects.toThrow(/before 1\.\d seconds/);
+  });
+  it("makes UGC from a creator's clip, and stops its use once the clip is removed", async () => {
+    const [{ setId }] = await build({ format: "ugc", sizes: ["square"], ugc: { clip, seconds: 3, hook: "My game tonight" } });
+    await allDrawn();
+    const [ad] = await listBuilt(lib, { setId });
+    expect([ad.state, ad.problems]).toEqual(["done", []]);
+    await setApproved(lib, data, ad.id, true);
+    await deleteClip(lib, data, clip);
+    await expect(builtFile(lib, data, ad.id, true)).rejects.toThrow(/clip has been removed/);
+  }, 120_000);
+  it("makes a playable, and asks for store links only where the network needs them", async () => {
+    const [ad] = await build({ format: "playable", sizes: [] });
+    expect([ad.size, ad.state, ad.problems]).toEqual(["any", "done", []]);
+    await setApproved(lib, data, ad.id, true);
+    expect((await builtFile(lib, data, ad.id, true, "moloco"))!.name).toMatch(/_playable_moloco_.*html$/);
+    await expect(builtFile(lib, data, ad.id, true, "mraid")).rejects.toThrow(/links/);
+    await expect(builtFile(lib, data, ad.id, true, "constructor")).rejects.toThrow(/Pick the ad network/);
   });
 });

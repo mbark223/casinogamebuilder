@@ -1,4 +1,4 @@
-// Tables for partners: where games are live, and the ads built here.
+// Tables for partners: where games are live, the ads built here, and creators' clips.
 export const BUILT_SCHEMA = `
 create table if not exists live_games (
   partner text not null, game_id uuid not null references games(id) on delete cascade, place text not null,
@@ -10,4 +10,11 @@ create table if not exists built_ads (
   market text not null, size text not null, input jsonb not null, printed text not null,
   problems jsonb not null, notes jsonb not null,
   approved_at timestamptz, created_at timestamptz not null default now()
+);
+alter table built_ads add column if not exists format text not null default 'static';
+alter table built_ads add column if not exists state text not null default 'done';
+create table if not exists creator_clips (
+  id uuid primary key, partner text not null, name text not null, ext text not null, mime text not null, bytes bigint not null,
+  seconds double precision not null, width int not null, height int not null,
+  agreed_at timestamptz not null default now()
 );`;

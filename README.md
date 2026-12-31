@@ -55,15 +55,22 @@ It opens the share in Chrome as any visitor would, reads each ad's game, market 
 
 ## Build ads
 
-**Build ads** makes statics for one partner, game and market, from the game's kit and the partner's brand files.
+**Build ads** makes statics, videos, UGC and playables for one partner, game and market, from the game's kit and the partner's brand files.
 
 1. On **Where games are live**, tick the places where the partner carries each game. Nothing is ticked at first, and nothing can be built until it is.
-2. On **Build ads**, pick the partner and game, then the market, the offer or headline, pictures from the kit, and sizes.
+2. On **Build ads**, pick the partner and game, then the format, the market, the offer or headline, pictures from the kit, and sizes.
 3. Each ad is checked. One with a problem is held back with the reason, and can't be approved or downloaded. The rest wait for someone to approve them; approved ads can be downloaded and show on the game's page. **Reuse** opens an earlier ad's inputs again, for an offer swap.
 
 What is checked (`src/lib/ad-rules.ts`): the game is live everywhere the ad runs; US headlines have an offer, and new terms name the age limit, the help line and each state, and are about the same kind of offer as the headline; markets with `"offer": "never"` have no offer or reward wording; the dates make sense; and, from the finished picture, that the full disclaimer, help line, regulator logo and both logos are on it, large enough and clear of the area an app covers. The rules run again on approval and on download. They do not replace the partner's own review.
 
-`src/lib/compose.ts` draws the ads. Text is set in Montserrat and Barlow Condensed, which are free to use, unless `data/fonts/<partner>/` holds the partner's licensed fonts as `head`, `text`, `bold` and `help` (`.otf`, `.ttf` or `.woff2`); restart the app after adding them. Approval is a button for anyone signed in, since there are no separate accounts yet.
+The formats. One that the kit is not ready for is greyed out with what is missing.
+
+- **Static:** five sizes. `src/lib/compose.ts` draws them.
+- **Video:** a stretch of a gameplay recording from the kit, in one of two structures, "Offer first" (12 seconds) or "Game first" (7 seconds). `src/lib/film.ts` draws every frame, with the disclaimer on all of them, then opens the finished file again to check that it never changes. Videos are made one at a time in the background. ffmpeg comes with `npm install`; set `FFMPEG_PATH` to use another copy.
+- **UGC:** a creator's clip with the game cut in and an end card. Clips are uploaded on the page and kept in `data/creators`. Whoever uploads one confirms that the creator is 21 or older and has agreed. Removing a clip blocks the ads made with it. The app can't hear what a creator says, so someone has to listen before approving.
+- **Playable:** one page with three spins set in advance and an end card, made by `src/lib/playable.ts`. It shows no win amounts, and prints the disclaimer and a line saying that gameplay is simulated throughout. The kit needs a reel frame with see-through openings. After approval it downloads as the file each network takes: one page for ironSource, Unity, AppLovin, Moloco and Meta, or a zip for Snapchat. The first three and Snapchat need the store links. Test each file in the network's own preview tool before launch.
+
+`src/lib/compose.ts` also draws the text, disclaimer and phone for videos. Text is set in Montserrat and Barlow Condensed, which are free to use, unless `data/fonts/<partner>/` holds the partner's licensed fonts as `head`, `text`, `bold` and `help` (`.otf`, `.ttf` or `.woff2`); restart the app after adding them. Approval is a button for anyone signed in, since there are no separate accounts yet.
 
 ## Kit format
 
