@@ -66,6 +66,6 @@ describe("headline lines", () => {
   it("breaks like the partner's own ads and keeps every word", () => {
     expect(breakLines("1,100 Bonus Spins Over Your First 10 Days")).toBe("1,100\nBonus Spins\n-Over Your First-\n10 Days");
     expect(breakLines("Play Today Ontario. All Your Favourite Games", ["Ontario"]).split("\n").slice(0, 2)).toEqual(["Play Today", "*Ontario*"]);
-    for (const h of ["Caesars Is Calling. Answer From Alberta. Download & Play Now", "$1,000 Deposit Match", "Go"]) expect(plainLines(breakLines(h)).join(" ")).toBe(h.replace(/\. /g, " "));
+    for (const h of ["Acme Is Calling. Answer From Alberta. Download & Play Now", "$1,000 Deposit Match", "Go"]) expect(plainLines(breakLines(h)).join(" ")).toBe(h.replace(/\. /g, " "));
   });
 });
