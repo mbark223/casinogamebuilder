@@ -18,7 +18,9 @@ export type Brand = {
   colors: { name: string; hex: string }[];
   fonts: { use: string; font: string }[];
   logos: { file: string; name: string; on: "dark" | "light" }[];
-  rules: string[]; layout: string[]; open: string[];
+  rules: string[]; open: string[];
+  /** How one kind of ad is built: statics, motion, playables. */
+  guides: { title: string; points: string[]; examples: Example[] }[];
   safeZones: { where: string; size: string; top: number; right: number; bottom: number; left: number }[];
   markets: Market[];
 };
@@ -35,6 +37,7 @@ const file = (v: unknown) => {
   if (!FILE.test(text(v))) throw new UserError(`"${String(v)}" is not a usable file name.`);
   return text(v);
 };
+const examples = (v: unknown): Example[] => list(v).map((e) => ({ file: file(e?.file), name: text(e?.name) }));
 
 function market(m: any): Market {
   const name = text(m?.name);
@@ -53,7 +56,7 @@ function market(m: any): Market {
   return {
     id: text(m.id) || name.toLowerCase(), name, places: text(m.places), offer: m.offer, offers, headlines, disclaimer,
     callout: text(m.callout), badge: m.badge ? file(m.badge) : "", notes: texts(m.notes),
-    examples: list(m.examples).map((e) => ({ file: file(e?.file), name: text(e?.name) })),
+    examples: examples(m.examples),
   };
 }
 
@@ -67,13 +70,17 @@ export function parseBrand(b: any): Brand {
     }),
     fonts: list(b.fonts).map((f) => ({ use: text(f?.use), font: text(f?.font) })),
     logos: list(b.logos).map((l) => ({ file: file(l?.file), name: text(l?.name), on: l?.on === "light" ? "light" as const : "dark" as const })),
-    rules: texts(b.rules), layout: texts(b.layout), open: texts(b.open),
+    rules: texts(b.rules), open: texts(b.open),
+    guides: list(b.guides).map((g) => {
+      if (!text(g?.title)) throw new UserError("Every guide needs a title.");
+      return { title: text(g.title), points: texts(g.points), examples: examples(g.examples) };
+    }),
     safeZones: list(b.safeZones).map((z) => ({ where: text(z?.where), size: text(z?.size), top: Number(z?.top) || 0, right: Number(z?.right) || 0, bottom: Number(z?.bottom) || 0, left: Number(z?.left) || 0 })),
     markets: list(b.markets).map(market),
   };
 }
 
-const filesOf = (b: Brand) => new Set([...b.logos.map((l) => l.file), ...b.markets.flatMap((m) => [m.badge, ...m.examples.map((e) => e.file)])].filter(Boolean));
+const filesOf = (b: Brand) => new Set([...b.logos.map((l) => l.file), ...b.markets.flatMap((m) => [m.badge, ...m.examples.map((e) => e.file)]), ...b.guides.flatMap((g) => g.examples.map((e) => e.file))].filter(Boolean));
 
 export async function readBrand(dataDir: string, slug: string): Promise<Brand | null> {
   if (!SLUG.test(slug)) return null;

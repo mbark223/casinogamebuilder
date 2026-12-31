@@ -51,7 +51,14 @@ export default async function BrandPage(p: Props) {
       <section aria-labelledby="markets"><h2 id="markets">What each market&apos;s ads must say</h2>
         {b.markets.map((m) => <MarketSection key={m.id} m={m} url={url} />)}
       </section>
-      {!!b.layout.length && <section aria-labelledby="layout"><h2 id="layout">How ads are laid out</h2><ul className="dots">{b.layout.map((t) => <li key={t}>{t}</li>)}</ul></section>}
+      {b.guides.map((g, i) => (
+        <section key={g.title} aria-labelledby={`guide-${i}`}><h2 id={`guide-${i}`}>{g.title}</h2>
+          <ul className="dots">{g.points.map((t) => <li key={t}>{t}</li>)}</ul>
+          {!!g.examples.length && <ul className="clips">{g.examples.map((e) => (
+            <li key={e.file}>{e.file.endsWith(".mp4") ? <video src={url(e.file)} controls playsInline preload="metadata" aria-label={e.name} /> : <img src={url(e.file)} alt="" loading="lazy" />}<p>{e.name}</p></li>
+          ))}</ul>}
+        </section>
+      ))}
       {!!b.safeZones.length && <section aria-labelledby="zones"><h2 id="zones">Space to keep clear, in pixels</h2>
         <div className="scroll"><table><thead><tr><th scope="col">Where</th><th scope="col">Size</th><th scope="col">Top</th><th scope="col">Right</th><th scope="col">Bottom</th><th scope="col">Left</th></tr></thead>
           <tbody>{b.safeZones.map((z) => <tr key={z.where}><th scope="row">{z.where}</th><td>{z.size}</td><td>{z.top || "–"}</td><td>{z.right || "–"}</td><td>{z.bottom || "–"}</td><td>{z.left || "–"}</td></tr>)}</tbody></table></div>
