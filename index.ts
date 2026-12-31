@@ -30,4 +30,4 @@ async function main() {
 }
 
 // Only the message is shown: the SDK's error objects can hold the request headers, and so the key.
-main().catch((e) => { console.error(`No video: ${e?.name === "NotEnoughCreditsError" ? "the Higgsfield API balance is too low. Add funds at open.higgsfield.ai." : e instanceof Error ? e.message : "unknown problem"}`); process.exitCode = 1; });
+main().catch((e) => { console.error(`No video: ${e?.message === "Not enough credits" ? "the Higgsfield API balance is too low. Add funds at open.higgsfield.ai." : e instanceof Error ? e.message : "unknown problem"}`); process.exitCode = 1; });
