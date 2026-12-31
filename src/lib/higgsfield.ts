@@ -22,8 +22,8 @@ export function settings(env: Env = process.env) {
   return {
     key: /^[^:\s]+:[^:\s]+$/.test(key) ? key : null,
     base: (env.HIGGSFIELD_API_URL ?? "https://api.higgsfield.ai").replace(/\/$/, ""),
-    /** Real kits stay here until someone decides they may go to Higgsfield. Placeholder kits are always fine. */
-    realKits: env.HIGGSFIELD_KITS === "all",
+    /** Real kits may be sent, as decided on 2026-12-31. HIGGSFIELD_KITS=placeholders stops that again. */
+    realKits: env.HIGGSFIELD_KITS !== "placeholders",
     maxUsd: Number.isFinite(max) && max > 0 ? max : 5,
   };
 }

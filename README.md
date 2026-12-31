@@ -70,10 +70,10 @@ A game's Motion clips page animates one key art picture with a Higgsfield video 
 | Setting | What it does |
 | --- | --- |
 | `HF_CREDENTIALS` | An API key as `key-id:key-secret`, from open.higgsfield.ai. The API has its own prepaid dollar balance; a Higgsfield plan's credits do not work there. |
-| `HIGGSFIELD_KITS=all` | Allows real kits to be sent to Higgsfield. Without it, only placeholder kits can be. |
+| `HIGGSFIELD_KITS=placeholders` | Stops real kits from being sent to Higgsfield. Without it, the picture someone picks is sent when they accept the price. |
 | `HIGGSFIELD_MAX_USD` | The most one clip may cost. The default is 5. |
 
-Before real kits are sent, turn on "Exclude data from training" in the Higgsfield console settings. It is off by default and can take 10 business days.
+Turn on "Exclude data from training" in the Higgsfield console settings. It is off by default, can take 10 business days, and does not cover art sent before it takes effect.
 
 - On your own computer, put the settings in `.env.local`, which git ignores. On the Google Cloud server, the key is the optional secret `kit-higgsfield-key`, written as `ID:SECRET`, and the other two go in `/etc/kit-library.env`.
 - `npm run higgsfield:example` makes one 5 second Seedance 2.5 clip with the official SDK, to check the key. It is billed.

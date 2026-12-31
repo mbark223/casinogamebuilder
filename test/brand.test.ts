@@ -6,7 +6,7 @@ import { bannedWords, listBrands, parseBrand, readBrand, brandFile, saveBrand } 
 
 const us = { id: "us", name: "United States", places: "MI, NJ", offer: "required", offers: [{ headline: "100 Bonus Spins", terms: "New players only. 21+." }] };
 const on = { id: "on", name: "Ontario", places: "Ontario", offer: "never", headlines: ["Play Today Ontario"], disclaimer: "Must be 21 or older.", badge: "on.png" };
-const brand = (over = {}) => ({ slug: "test-casino", name: "Test Casino", updated: "2026-12-30", colors: [{ name: "Red", hex: "#A71E40" }], fonts: [], logos: [], rules: [], layout: [], safeZones: [], markets: [us, on], ...over });
+const brand = (over = {}) => ({ slug: "test-casino", name: "Test Casino", updated: "2026-12-30", colors: [{ name: "Red", hex: "#A71E40" }], fonts: [], logos: [], rules: [], guides: [], safeZones: [], markets: [us, on], ...over });
 
 describe("brand record", () => {
   it("accepts a market with an offer and a market without", () => {
@@ -26,6 +26,11 @@ describe("brand record", () => {
   });
   it("refuses a market with no disclaimer", () => {
     expect(() => parseBrand(brand({ markets: [{ ...on, disclaimer: "" }] }))).toThrow("disclaimer");
+  });
+  it("keeps guides with their example clips", () => {
+    const guides = [{ title: "Motion ads", points: ["Show the disclaimer on every frame.", " "], examples: [{ file: "a.mp4", name: "Clip" }] }];
+    expect(parseBrand(brand({ guides })).guides).toEqual([{ title: "Motion ads", points: ["Show the disclaimer on every frame."], examples: [{ file: "a.mp4", name: "Clip" }] }]);
+    expect(() => parseBrand(brand({ guides: [{ title: "", points: [] }] }))).toThrow("title");
   });
   it("refuses a slug or file name that could leave the brand folder", () => {
     expect(() => parseBrand(brand({ slug: "../x" }))).toThrow();
@@ -59,6 +64,14 @@ describe("brand folder", () => {
     expect(await brandFile(data, "test-casino", "on.png")).toBe(path.join(data, "brands", "test-casino", "on.png"));
     expect(await brandFile(data, "test-casino", "brand.json")).toBeNull();
     expect(await brandFile(data, "test-casino", "../../x")).toBeNull();
+  });
+  it("needs and serves the files its guides name", async () => {
+    const { from, data } = await setup();
+    await writeFile(path.join(from, "brand.json"), JSON.stringify(brand({ markets: [us], guides: [{ title: "Motion", examples: [{ file: "a.mp4", name: "Clip" }] }] })));
+    await expect(saveBrand(from, data)).rejects.toThrow("a.mp4");
+    await writeFile(path.join(from, "a.mp4"), "mp4");
+    await saveBrand(from, data);
+    expect(await brandFile(data, "test-casino", "a.mp4")).not.toBeNull();
   });
   it("names a missing file and saves nothing", async () => {
     const { from, data } = await setup();

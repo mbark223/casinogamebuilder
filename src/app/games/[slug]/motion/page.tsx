@@ -19,7 +19,7 @@ export default async function MotionPage({ params }: { params: Promise<{ slug: s
   if (!game) notFound();
   const s = settings(), [clips, fresh] = await Promise.all([lib.listClips(game.id), newModels()]);
   const blocked = !s.key ? "Higgsfield is not connected yet. The README says how to add the API key."
-    : !game.placeholder && !s.realKits ? "Real kits can't be sent to Higgsfield yet. That needs a decision first." : "";
+    : !game.placeholder && !s.realKits ? "Sending real kits to Higgsfield is switched off in this app's settings." : "";
   return (
     <>
       <p className="back"><Link href={`/games/${encodeURIComponent(game.slug)}`}>{game.title}</Link></p>

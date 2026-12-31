@@ -1,5 +1,4 @@
 import path from "node:path";
-import { Readable } from "node:stream";
 import { openLibrary, UserError, type Library } from "./library";
 
 // One library per process, also across hot reloads in development.
@@ -26,18 +25,4 @@ export async function answer(work: () => Promise<unknown>): Promise<Response> {
     console.error(e);
     return Response.json({ error: "Something went wrong on the server. Try again." }, { status: 500 });
   }
-}
-
-/** Browsers need byte ranges to seek in video and audio. */
-export function sendFile(req: Request, bytes: number, open: (range?: { start: number; end: number }) => Readable, extra: Record<string, string>): Response {
-  const web = (s: Readable) => Readable.toWeb(s) as unknown as ReadableStream;
-  const headers = { ...extra, "Accept-Ranges": "bytes" };
-  const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
-  if (range && (range[1] || range[2])) {
-    const start = range[1] ? Number(range[1]) : Math.max(0, bytes - Number(range[2]));
-    const end = range[1] && range[2] ? Math.min(Number(range[2]), bytes - 1) : bytes - 1;
-    if (start > end) return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${bytes}` } });
-    return new Response(web(open({ start, end })), { status: 206, headers: { ...headers, "Content-Range": `bytes ${start}-${end}/${bytes}`, "Content-Length": String(end - start + 1) } });
-  }
-  return new Response(web(open()), { headers: { ...headers, "Content-Length": String(bytes) } });
 }

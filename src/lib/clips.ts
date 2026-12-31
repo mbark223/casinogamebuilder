@@ -36,7 +36,7 @@ export async function priceOf(body: unknown, hf = new Higgsfield()) {
 export async function startClip(lib: Library, game: Game, body: any, hf = new Higgsfield(), s = settings()): Promise<Clip> {
   const o = parseOrder(body), asset = game.assets.find((a) => a.id === o.assetId);
   if (!asset || !canAnimate(asset)) throw new UserError("Pick a key art picture with a solid background from this kit.");
-  if (!game.placeholder && !s.realKits) throw new UserError("Real kits can't be sent to Higgsfield yet. That needs a decision first.");
+  if (!game.placeholder && !s.realKits) throw new UserError("Sending real kits to Higgsfield is switched off in this app's settings.");
   // The price is checked again here, so nobody pays more than the price they saw.
   const usd = await hf.price(o.model.id, o.input(STAND_IN));
   if (usd > s.maxUsd) throw new UserError(`This clip costs $${usd.toFixed(2)}, over the limit of $${s.maxUsd.toFixed(2)} a clip.`);

@@ -1,7 +1,8 @@
 import path from "node:path";
 import { Readable } from "node:stream";
 import { UserError } from "@/lib/library";
-import { answer, getLibrary, isId, sendFile } from "@/lib/server";
+import { send } from "@/lib/send";
+import { answer, getLibrary, isId } from "@/lib/server";
 
 type Ctx = { params: Promise<{ id: string }> };
 const web = (s: Readable) => Readable.toWeb(s) as unknown as ReadableStream;
@@ -22,8 +23,7 @@ export async function GET(req: Request, { params }: Ctx) {
   const inline = asset.kind !== "other" && asset.mime !== "image/svg+xml";
   headers["Content-Type"] = asset.mime;
   headers["Content-Disposition"] = `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(path.posix.basename(asset.path))}`;
-
-  return sendFile(req, asset.bytes, open, headers);
+  return send(req, asset.bytes, open, headers);
 }
 
 export async function PATCH(req: Request, { params }: Ctx) {

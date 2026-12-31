@@ -82,11 +82,11 @@ describe("motion clips", () => {
     expect(Buffer.concat(parts).toString()).toBe("the video");
     expect((await lib.getGame(game.slug))!.assets).toHaveLength(1);
   });
-  it("sends no real kit until that is switched on", async () => {
+  it("sends real kits, unless that is switched off", async () => {
     const { game, assetId } = await kit(false);
-    await expect(startClip(lib, game, { ...order, assetId, agreedUsd: 5 }, api(), env())).rejects.toThrow("Real kits");
+    await expect(startClip(lib, game, { ...order, assetId, agreedUsd: 5 }, api(), env({ HIGGSFIELD_KITS: "placeholders" }))).rejects.toThrow("Sending real kits");
     expect(seen).toEqual([]);
-    await startClip(lib, game, { ...order, assetId, agreedUsd: 5 }, api(), env({ HIGGSFIELD_KITS: "all" }));
+    await startClip(lib, game, { ...order, assetId, agreedUsd: 5 }, api(), env());
     expect(starts()).toHaveLength(1);
   });
   it("starts nothing when the price went up, passes the limit, or is missing", async () => {
