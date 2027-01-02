@@ -11,6 +11,7 @@ import { plainSymbols, topSymbol } from "@/lib/playable";
 import { list } from "@/lib/readiness";
 import { dataDir, getLibrary, isId } from "@/lib/server";
 import { AdForm, type FormData, type Pic } from "./form";
+import { Eligible } from "./eligible";
 import "./build.css";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +54,7 @@ export default async function Build({ searchParams }: { searchParams: Promise<Re
       art: { logo: pics(art.logos), background: pics(art.backgrounds), screen: pics(art.screens), character: pics(art.characters), symbol: pics(plainSymbols(art.symbols)) }, topSymbol: topSymbol(plainSymbols(art.symbols))?.id ?? "",
       recordings: art.recordings.map((a) => ({ id: a.id, name: a.path.split("/").at(-1)!, seconds: a.duration!, width: a.width!, height: a.height! })), clips,
       formats: (Object.keys(AD_FORMATS) as AdFormat[]).map((id) => { const r = game.readiness.find((x) => x.format === id)!; return { id, ready: r.ready, missing: list(r.missing) }; }),
-      symbols: art.symbols.length, from: from ?? null,
+      symbols: art.symbols.length, from: from ?? null, format: (Object.keys(AD_FORMATS) as AdFormat[]).find((f) => f === one(q.format)) ?? null,
     };
   })();
 
@@ -65,11 +66,13 @@ export default async function Build({ searchParams }: { searchParams: Promise<Re
       {!usable.length && <p className="notice">{carried.length
         ? `None of the ${carried.length} games marked live for ${brand.name} has a kit that is ready for an ad format.`
         : `No games are marked as live for ${brand.name} yet.`} <Link href={`/build/live?partner=${brand.slug}`}>Mark where games are live</Link> to start.</p>}
-      {!!usable.length && !!notReady && <p className="muted small">{notReady === 1 ? "1 live game is" : `${notReady} live games are`} not listed because the kit is not ready for any ad format.</p>}
+      {!!usable.length && !!notReady && !!game && <p className="muted small">{notReady === 1 ? "1 live game is" : `${notReady} live games are`} not listed because the kit is not ready for any ad format.</p>}
       {!!shown.length && <section aria-labelledby="result"><h2 id="result">{shown[0].gameTitle}, just built <span className="muted">{shown.length}</span></h2>
         {usesStandInFont(dataDir(), brand) && <p className="muted small">Text is set in Montserrat, a stand-in, until the partner&apos;s licensed fonts are added.</p>}
         <BuiltAds ads={shown} markets={Object.fromEntries(brand.markets.map((m) => [m.id, m.name]))} /></section>}
-      {data && <AdForm key={`${data.gameId}-${setId}`} data={data} />}
+      {!game && !shown.length && !!carried.length && <Eligible partner={brand.slug} games={carried} only={one(q.can)} />}
+      {game && <p className="small"><Link href={`/build?partner=${brand.slug}`}>See what every game can make</Link></p>}
+      {data && <AdForm key={`${data.gameId}-${setId}-${data.format}`} data={data} />}
       {!!recent.length && <section aria-labelledby="recent"><h2 id="recent">Built recently</h2><BuiltAds ads={recent} markets={Object.fromEntries(brands.flatMap((b) => b.markets.map((m) => [m.id, m.name])))} reuse /></section>}
     </>
   );
