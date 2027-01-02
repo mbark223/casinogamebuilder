@@ -7,6 +7,7 @@ import { artFor, canBuild, listBuilt, liveGames, usesStandInFont } from "@/lib/b
 import { listClips } from "@/lib/creators";
 import { settings } from "@/lib/fal";
 import type { Asset, Game } from "@/lib/library";
+import { paidState } from "@/lib/paid";
 import { plainSymbols, topSymbol } from "@/lib/playable";
 import { list } from "@/lib/readiness";
 import { dataDir, getLibrary, isId } from "@/lib/server";
@@ -44,7 +45,7 @@ export default async function Build({ searchParams }: { searchParams: Promise<Re
   const data: FormData | null = game && (() => {
     const art = artFor(game.assets), places = live.get(game.id) ?? [];
     return {
-      partner: brand.slug, brand: brand.name, game: game.title, fal: !!settings().key, gameId: game.id,
+      partner: brand.slug, brand: brand.name, game: game.title, fal: !!settings().key && paidState() !== "not-set-up", askPaid: paidState() === "ask", gameId: game.id,
       markets: brand.markets.map((m) => ({
         id: m.id, name: m.name, offer: m.offer, disclaimer: m.disclaimer,
         places: placesOf(m).map((p) => ({ name: p, live: places.includes(p) })),

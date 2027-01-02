@@ -13,7 +13,9 @@ const AUDIO = /\.(wav|mp3|ogg|m4a|aac|flac)$/i;
 const NOT_ART_FOLDER = /\b(screens?|screenshots?|tiles?|banners?|thumbnails?|thumbs?|promo|animat\w*|spine|sequence|working files?|user ?interface|ui|textures?|fonts?|menu|win ?celebrations|reel ?fx|paylines|bonus ?pick|rgp|social|ads?|launch icon|i ?os|press material|spin gifts|svgs?|static jpg|flames?|(left|right) ?fire)\b|flame$/;
 const NOT_ART_FILE = /\b(screenshots?|tiles?|banners?|thumbnails?|thumb|icon|button|animated|promo|sheen|glow|shine|gradient|texture|ml|cz)\b|\bthumb\d/;
 const PROMO_VIDEO = /trailer|teaser|marketing ?vid|\b(promo|promos|sizzle|tv ?spot|thumbnails?|tiles?|coming ?soon|countries|spotlight|banner|animated?|animations?|social|winner|outro|intro|rgp|epic marketing pack|bet ?mgm|fan ?duel|draft ?kings|caesars?|penn|hard ?rock)\b/;
-const GAMEPLAY = /\b(game ?play|demo|screen recording)\b/;
+const GAMEPLAY = /\b(game ?play|game ?pay|game ?focus|screen recording)|demo\b/;
+/** Cut for another casino, or squeezed into a thin web banner. */
+const NOT_OURS = /\b(bet ?mgm|fan ?duel|draft ?kings|caesars?|penn|hard ?rock|1200 ?x ?300)\b/;
 
 function folderCategory(folder: string): Category | null {
   if (/\b(symbols?|syms?)\b/.test(folder)) return "symbols";
@@ -37,12 +39,18 @@ function categoryOf(folders: string[], file: string): Category {
   const name = words(file.replace(/\.[^.]+$/, ""));
   if (AUDIO.test(file)) return "audio";
   if (VIDEO.test(file)) {
-    if (PROMO_VIDEO.test(name) && !/\bdemo\b/.test(name)) return "other";
-    return GAMEPLAY.test(name) || !names.some((n) => PROMO_VIDEO.test(n)) ? "recordings" : "other";
+    // Promo folders can hold real play, and the file name is the best sign of it.
+    if (GAMEPLAY.test(name)) return NOT_OURS.test(name) ? "other" : "recordings";
+    return [name, ...names].some((n) => PROMO_VIDEO.test(n)) ? "other" : "recordings";
   }
   if (!IMAGE.test(file)) return "other";
-  // A folder of logos and banners is common: only its logos count.
-  if (names.some((n) => NOT_ART_FOLDER.test(n)) && !(/\blogos? and banners\b/.test(names.at(-1) ?? "") && /logo/.test(name))) return "other";
+  // A folder of logos and banners is common: only its logos count, and only the ones in English.
+  if (names.some((n) => /\blogos? and (banners|thumbnails)\b/.test(n))) {
+    const own = name.replace(/^logos? and (banners|thumbnails)\b/, "");
+    const clear = /logo/.test(own) || (/\btransparent\b/.test(own) && /\.(png|webp)$/i.test(file));
+    return clear && !/\b(cn|jp|kr|chinese|japanese|korean|thumb\w*|icon|animated|psds?)\b/.test(`${names.at(-1)} ${own}`.replace(/\blogos? and (banners|thumbnails)\b/, "")) ? "logo" : "other";
+  }
+  if (names.some((n) => NOT_ART_FOLDER.test(n))) return "other";
   if (NOT_ART_FILE.test(name)) return "other";
 
   const nearest = names.map(folderCategory).findLast((c) => c !== null);

@@ -170,6 +170,17 @@ export class Library {
     return new Map(found.map((a) => [a.path, a.storage_key.split("/")[1]]));
   }
 
+  /** Files assets under new paths, all or none. The stored files stay where they are. */
+  async moveAssets(moves: { id: string; path: string }[]) {
+    await this.db.transaction(async (tx) => {
+      for (const m of moves) {
+        const clean = cleanAssetPath(m.path);
+        if (!clean) throw new UserError("This file is not in one of the kit folders.");
+        await tx.query("update assets set path = $2, category = $3 where id = $1", [m.id, clean.path, clean.category]);
+      }
+    });
+  }
+
   async deleteAsset(id: string) {
     const [gone] = await this.rows<AssetRow>("delete from assets where id = $1 returning *", [id]);
     if (gone) await this.dropUnused(gone);

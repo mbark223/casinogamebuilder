@@ -9,6 +9,11 @@ const cases: [string, string | null][] = [
   ["LuckyFox_Stackedlogonobg.png", "logo"], ["Logos and Banners/transparentLogoOverlay_746x150.png", "logo"],
   ["Assets/Frame_Logo_BKG.png", "key-art"],
   ["Tiki_Fire_Logo.png", "logo"],
+  ["fox-promopack/logo and thumbnails/01_logo_fox.png", "logo"], ["fox_promopack/logo and thumbnails/logo_and_thumbnails-01_logo_fox.png", "logo"],
+  ["fox-promopack/logo and thumbnails/02_logo_cn_fox.png", "other"], ["All Assets/Logos and Thumbnails copy/Fox_Logo_JP.png", "other"], ["All Assets/Logos and Thumbnails copy/Fox_Logo_kr.png", "other"], ["All Assets/Logos and Thumbnails copy/fox_logo.png", "logo"], ["fox-promopack/logo and thumbnails/05_icon_fox.png", "other"],
+  ["fox_promopack/logo and thumbnails/logo_and_thumbnails-02_thumbnail_fox.jpg", "other"],
+  ["Logos and Banners/BCLC/transparentLogoOverlay_746x150.png", "logo"], ["Logos and Banners/PNGs/3xFox_2155x740-transparent.png", "logo"],
+  ["Logos and Banners/PNGs/3xFox_2155x740.png", "other"],
   // symbols
   ["Artwork/General/sym01.png", "symbols"], ["Artwork/General/sym03_minor_ml.jpg", "other"], ["Symbols/K.png", "symbols"],
   ["Symbol_Character/SYMBOL_LuckyFox_Bonus.jpg", "symbols"], ["Symbol_Character/CHARACTER_LuckyFox_Dragon.png", "key-art"],
@@ -26,7 +31,12 @@ const cases: [string, string | null][] = [
   // audio and video
   ["sounds/theme.wav", "audio"], ["Screen Recording 2026-12-17 at 12.20.56 PM.mov", "recordings"], ["Video_En/VIDEO_LuckyFox_FreeSpins.mp4", "recordings"],
   ["Lucky Fox - Full Gameplay - Mobile.mp4", "recordings"], ["Marketing Videos/LuckyFox_Demo_Portrait.mp4", "recordings"],
-  ["Promo Video/LuckyFox_GameplayTrailer_1920x1080.mp4", "other"], ["Video/lucky-fox-teaser-video.mp4", "other"],
+  // A provider's promo folder can hold real play: the file name says so.
+  ["Promo Video/LuckyFox_GameplayTrailer_1920x1080.mp4", "recordings"], ["Promo Video/Landscape/LuckyFox_PromoVideo_1920x1080_GameFocus_WithAudio.mp4", "recordings"],
+  ["Promo Video/Original/LuckyFox_PromoVideo_1920x1080_Gamepay.mp4", "recordings"], ["Marketing Videos/LuckyFox_MGMdemo.mp4", "recordings"],
+  ["Promo Video/LuckyFox_PromoVideo_1200x300_Gameplay.mp4", "other"], ["Promo Video/LuckyFox_PromoVideo_1920x1080.mp4", "other"],
+  ["Videos/LuckyFox_Caesars_Gameplay_Trailer.mp4", "other"],
+  ["Video/lucky-fox-teaser-video.mp4", "other"],
   ["Marketing Videos/Fox_1x1_Marketingvid.mp4", "other"], ["Firelink Gametrailer.m4v", "other"], ["fox_thumbnail.mp4", "other"],
   ["EPIC Marketing Pack/Videos/Lucky Fox US_BetMGM_1200X300.mp4", "other"], ["Game Tile/Penn/Fox_1248x1218_Animated_Tile.mp4", "other"],
   // everything else is kept, but does not count

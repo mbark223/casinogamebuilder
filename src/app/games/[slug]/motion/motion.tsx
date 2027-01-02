@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { Clip } from "@/lib/library";
 import { MODELS, MOVES, SHAPES } from "@/lib/motion";
 
-type Props = { game: { id: string; slug: string; title: string }; blocked: boolean; first: Clip[]; art: { id: string; name: string }[] };
+type Props = { game: { id: string; slug: string; title: string }; blocked: boolean; askPaid: boolean; first: Clip[]; art: { id: string; name: string }[] };
 const call = async (url: string, init?: RequestInit) => {
   const res = await fetch(url, init), body = await res.json().catch(() => null);
   if (!res.ok) throw new Error(body?.error ?? "That did not work. Try again.");
@@ -11,12 +11,13 @@ const call = async (url: string, init?: RequestInit) => {
 };
 const post = (url: string, body: unknown) => call(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-export function Motion({ game, blocked, first, art }: Props) {
+export function Motion({ game, blocked, askPaid, first, art }: Props) {
   const [clips, setClips] = useState(first);
   const [order, setOrder] = useState({ assetId: art[0]?.id ?? "", model: MODELS[0].id, move: "alive", shape: "9:16", seconds: 5, resolution: "720p", direction: "" });
   const [price, setPrice] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [paidPassword, setPaidPassword] = useState("");
   const model = MODELS.find((m) => m.id === order.model)!;
   const waiting = clips.some((c) => c.status === "waiting");
 
@@ -61,9 +62,10 @@ export function Motion({ game, blocked, first, art }: Props) {
           </div>
           <label><span>Extra direction (optional)</span><input maxLength={500} value={order.direction} placeholder="The lanterns sway slightly" onChange={(e) => set({ direction: e.target.value })} /></label>
           <p className="muted small">Every clip is also told to keep the art, lettering and symbols exactly as they are, and to add no text, money or wins.</p>
+          {price !== null && askPaid && <label><span>Password for paid clips</span><input type="password" autoComplete="off" value={paidPassword} onChange={(e) => setPaidPassword(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} /></label>}
           {price === null
             ? <button className="button" disabled={busy || blocked || !art.length}>{busy ? "Checking the price" : "Check the price"}</button>
-            : <button type="button" className="button" disabled={busy} onClick={() => run(async () => { await post("/api/clips", { ...order, game: game.slug, agreedUsd: price }); setPrice(null); await reload(); })}>{busy ? "Starting" : `Make this clip for about $${price.toFixed(2)}`}</button>}
+            : <button type="button" className="button" disabled={busy || (askPaid && !paidPassword)} onClick={() => run(async () => { await post("/api/clips", { ...order, game: game.slug, agreedUsd: price, paidPassword }); setPrice(null); await reload(); })}>{busy ? "Starting" : `Make this clip for about $${price.toFixed(2)}`}</button>}
           {error && <p className="warn" role="alert">{error}</p>}
         </form>
       </section>

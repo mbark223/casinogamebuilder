@@ -1,6 +1,7 @@
 import { priceCreator, refreshCreators, startCreator } from "@/lib/ai-creators";
 import { readBrand } from "@/lib/brand";
 import { UserError } from "@/lib/library";
+import { checkPaid } from "@/lib/paid";
 import { answer, dataDir, getLibrary } from "@/lib/server";
 
 const brandOf = async (slug: unknown) => {
@@ -16,5 +17,7 @@ export const GET = (req: Request) => answer(async () => {
 /** With ?price it only asks what the clip would cost. Without it, the clip is started and billed. */
 export const POST = (req: Request) => answer(async () => {
   const b = await req.json().catch(() => null), brand = await brandOf(b?.partner);
-  return new URL(req.url).searchParams.has("price") ? priceCreator(b, brand) : startCreator(await getLibrary(), brand, b);
+  if (new URL(req.url).searchParams.has("price")) return priceCreator(b, brand);
+  await checkPaid(b?.paidPassword);
+  return startCreator(await getLibrary(), brand, b);
 });

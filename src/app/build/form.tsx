@@ -6,7 +6,7 @@ import { AD_FORMATS, breakLines, CREATOR, EXTRAS, FILMS, MAX_HOOK, plainLines, r
 
 export type Pic = { id: string; name: string; tall: boolean; clear: boolean };
 type Market = { id: string; name: string; offer: "required" | "never"; disclaimer: string; places: { name: string; live: boolean }[]; choices: { headline: string; terms: string; lines: string }[]; accents: string[] };
-export type FormData = { partner: string; brand: string; game: string; fal: boolean; gameId: string; markets: Market[]; art: Record<"logo" | "background" | "screen" | "character" | "symbol", Pic[]>; topSymbol: string; symbols: number; from: AdInput | null; /** Picked in the overview of games. */ format: AdFormat | null; recordings: Recording[]; clips: Clip[]; formats: { id: AdFormat; ready: boolean; missing: string }[] };
+export type FormData = { partner: string; brand: string; game: string; fal: boolean; askPaid: boolean; gameId: string; markets: Market[]; art: Record<"logo" | "background" | "screen" | "character" | "symbol", Pic[]>; topSymbol: string; symbols: number; from: AdInput | null; /** Picked in the overview of games. */ format: AdFormat | null; recordings: Recording[]; clips: Clip[]; formats: { id: AdFormat; ready: boolean; missing: string }[] };
 type Recording = { id: string; name: string; seconds: number; width: number; height: number };
 type Clip = { id: string; name: string; seconds: number; state: "waiting" | "ready" | "failed"; error: string | null; ai: { script: string; heard: string | null; model: string; usd: number } | null };
 
@@ -62,7 +62,7 @@ function Clips({ data, market, value, set }: { data: FormData; market: Market; v
       {!!ready.length && <fieldset className="choices"><legend>Clips for this partner</legend>{ready.map((c) => <label key={c.id}><input type="radio" name="clip" checked={value === c.id} onChange={() => set(c)} /> {c.name} <span className="muted">{time(c.seconds)}</span></label>)}</fieldset>}
       {others.map((c) => <p key={c.id} role="status">{c.state === "waiting" ? <><progress aria-label="Making the clip" /> {c.ai?.model} is making &quot;{c.name}&quot;. This takes a few minutes, and you can leave the page.</> : <><span className="warn">&quot;{c.name}&quot; was not made. {c.error}</span> <button type="button" className="link" onClick={() => drop(c.id)}>Clear</button></>}</p>)}
       <fieldset className="choices"><legend>Add a clip</legend>{([["ai", "Make a creator with AI"], ["upload", "Upload a real creator's clip"]] as const).map(([id, name]) => <label key={id}><input type="radio" name="source" checked={source === id} onChange={() => setSource(id)} /> {name}</label>)}</fieldset>
-      {source === "ai" && <AiCreator partner={data.partner} brand={data.brand} game={data.game} market={market} connected={data.fal} />}
+      {source === "ai" && <AiCreator partner={data.partner} brand={data.brand} game={data.game} market={market} connected={data.fal} askPaid={data.askPaid} />}
       <div className="upload">
         {source === "upload" && <>
         <label className="agree"><input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} /> The creator is 21 or older and has agreed to this use in ads</label>
