@@ -34,7 +34,7 @@ describe("the routes that start paid clips", () => {
   it("refuse without the second password, before anything else happens", async () => {
     const start = vi.fn();
     vi.doMock("@/lib/clips", () => ({ startClip: start, refreshClips: start }));
-    vi.doMock("@/lib/ai-creators", () => ({ startCreator: start, refreshCreators: start, priceCreator: async () => ({ usd: 1, about: false }) }));
+    vi.doMock("@/lib/ai-creators", () => ({ startCreator: start, refreshCreators: start }));
     vi.doMock("@/lib/brand", () => ({ readBrand: async () => ({ slug: "p" }) }));
     vi.doMock("@/lib/server", async (real) => ({ ...(await real<object>()), getLibrary: async () => ({ getGame: async () => ({ id: "g" }) }) }));
     for (const [k, v] of Object.entries(hosted)) vi.stubEnv(k, v);
@@ -43,7 +43,8 @@ describe("the routes that start paid clips", () => {
     expect((await clips.POST(ask("/api/clips", { game: "g" }))).status).toBe(400);
     expect((await creators.POST(ask("/api/creators/ai", { partner: "p" }))).status).toBe(400);
     expect(start).not.toHaveBeenCalled();
-    expect((await creators.POST(ask("/api/creators/ai?price", { partner: "p" }))).status).toBe(200);
+    expect((await creators.POST(ask("/api/creators/ai?price", { partner: "p", paidPassword: PW }))).status).toBe(400);
+    expect(start).not.toHaveBeenCalled();
     expect((await clips.POST(ask("/api/clips", { game: "g", paidPassword: PW }))).status).toBe(200);
     expect((await creators.POST(ask("/api/creators/ai", { partner: "p", paidPassword: PW }))).status).toBe(200);
     expect(start).toHaveBeenCalledTimes(2);

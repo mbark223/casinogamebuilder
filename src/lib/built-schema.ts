@@ -21,4 +21,5 @@ create table if not exists creator_clips (
 alter table creator_clips add column if not exists state text not null default 'ready';
 alter table creator_clips add column if not exists ai jsonb;
 alter table creator_clips add column if not exists request_id text;
-alter table creator_clips add column if not exists error text;`;
+alter table creator_clips add column if not exists error text;
+create table if not exists paid_clips (id uuid primary key, usd double precision not null, started_at timestamptz not null default now());`;
