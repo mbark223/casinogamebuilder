@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit",
     "placeholder-kits": "node scripts/make-placeholder-kits.mjs",
     "import:share": "tsx scripts/import-share.mts",
+    "refile": "tsx scripts/refile-kits.mts",
     "fal:example": "tsx index.ts",
     "import:brand": "tsx scripts/import-brand.mts"
   },

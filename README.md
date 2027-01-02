@@ -58,7 +58,7 @@ It opens the share in Chrome as any visitor would, reads each ad's game, market 
 **Build ads** makes statics, videos, UGC and playables for one partner, game and market, from the game's kit and the partner's brand files.
 
 1. On **Where games are live**, tick the places where the partner carries each game. The boxes in the first row and column tick or clear a whole place, a whole game or everything, with an undo. Nothing is ticked at first, and nothing can be built until it is.
-2. On **Build ads**, pick the partner and game, then the format, the market, the offer or headline, pictures from the kit, and sizes.
+2. On **Build ads**, a table shows what each live game can make and what its kit still needs. Pick the partner and game there or from the list, then the format, the market, the offer or headline, pictures from the kit, and sizes.
 3. Each ad is checked. One with a problem is held back with the reason, and can't be approved or downloaded. The rest wait for someone to approve them; approved ads can be downloaded and show on the game's page. **Reuse** opens an earlier ad's inputs again, for an offer swap.
 
 What is checked (`src/lib/ad-rules.ts`): the game is live everywhere the ad runs; US headlines have an offer, and new terms name the age limit, the help line and each state, and are about the same kind of offer as the headline; markets with `"offer": "never"` have no offer or reward wording; the dates make sense; and, from the finished picture, that the full disclaimer, help line, regulator logo and both logos are on it, large enough and clear of the area an app covers. The rules run again on approval and on download. They do not replace the partner's own review.
@@ -144,6 +144,8 @@ npm run import:share -- --listing listing.json --map games.json
 - `games.json` says which folders belong to which game, and which games to leave out: `{ "usageRights", "games": [{ "provider", "title", "from": [] }], "leaveOut": [{ "name", "why", "from": [] }] }`. A path can go into a zip, such as `"Week 1.zip/Lucky Fox"`.
 - Add `--only "Game title"` to load one game first.
 - It can be stopped and run again; finished files are not repeated. What it could not load is in `data/import-report.json`.
+
+When the sorting rules improve, `npm run refile` lists the files under "other" that now count as logos or recordings. Add `-- --apply` to move them; it prints the command that puts them back. Look at the files before you move them: a name can promise gameplay and show an ad. `--skip <pattern>` leaves some where they are.
 
 Keep both files out of this repo. They name clients' games and hold download links.
 
