@@ -10,7 +10,7 @@ const cases: [string, string | null][] = [
   ["Assets/Frame_Logo_BKG.png", "key-art"],
   ["Tiki_Fire_Logo.png", "logo"],
   ["fox-promopack/logo and thumbnails/01_logo_fox.png", "logo"], ["fox_promopack/logo and thumbnails/logo_and_thumbnails-01_logo_fox.png", "logo"],
-  ["fox-promopack/logo and thumbnails/02_logo_cn_fox.png", "other"], ["fox-promopack/logo and thumbnails/05_icon_fox.png", "other"],
+  ["fox-promopack/logo and thumbnails/02_logo_cn_fox.png", "other"], ["All Assets/Logos and Thumbnails copy/Fox_Logo_JP.png", "other"], ["All Assets/Logos and Thumbnails copy/Fox_Logo_kr.png", "other"], ["All Assets/Logos and Thumbnails copy/fox_logo.png", "logo"], ["fox-promopack/logo and thumbnails/05_icon_fox.png", "other"],
   ["fox_promopack/logo and thumbnails/logo_and_thumbnails-02_thumbnail_fox.jpg", "other"],
   ["Logos and Banners/BCLC/transparentLogoOverlay_746x150.png", "logo"], ["Logos and Banners/PNGs/3xFox_2155x740-transparent.png", "logo"],
   ["Logos and Banners/PNGs/3xFox_2155x740.png", "other"],

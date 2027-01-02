@@ -48,7 +48,7 @@ function categoryOf(folders: string[], file: string): Category {
   if (names.some((n) => /\blogos? and (banners|thumbnails)\b/.test(n))) {
     const own = name.replace(/^logos? and (banners|thumbnails)\b/, "");
     const clear = /logo/.test(own) || (/\btransparent\b/.test(own) && /\.(png|webp)$/i.test(file));
-    return clear && !/\b(cn|chinese|thumb\w*|icon|animated|psds?)\b/.test(`${names.at(-1)} ${own}`.replace(/\blogos? and (banners|thumbnails)\b/, "")) ? "logo" : "other";
+    return clear && !/\b(cn|jp|kr|chinese|japanese|korean|thumb\w*|icon|animated|psds?)\b/.test(`${names.at(-1)} ${own}`.replace(/\blogos? and (banners|thumbnails)\b/, "")) ? "logo" : "other";
   }
   if (names.some((n) => NOT_ART_FOLDER.test(n))) return "other";
   if (NOT_ART_FILE.test(name)) return "other";
