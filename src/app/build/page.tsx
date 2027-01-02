@@ -6,7 +6,7 @@ import { listBrands } from "@/lib/brand";
 import { artFor, canBuild, listBuilt, liveGames, usesStandInFont } from "@/lib/built";
 import { listClips } from "@/lib/creators";
 import { settings } from "@/lib/fal";
-import type { Asset } from "@/lib/library";
+import type { Asset, Game } from "@/lib/library";
 import { plainSymbols, topSymbol } from "@/lib/playable";
 import { list } from "@/lib/readiness";
 import { dataDir, getLibrary, isId } from "@/lib/server";
@@ -16,6 +16,8 @@ import "./build.css";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Build ads" };
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
+/** What a game's kit is ready for, so nobody has to open each game to find out. */
+const can = (g: Game) => list((Object.keys(AD_FORMATS) as AdFormat[]).filter((id) => g.readiness.some((r) => r.format === id && r.ready)).map((id) => (id === "ugc" ? "UGC" : id)));
 const pics = (a: Asset[]): Pic[] => a.slice(0, 18).map((x) => ({ id: x.id, name: x.path.split("/").at(-1)!, tall: x.height! > x.width!, clear: !!x.transparent }));
 
 export default async function Build({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -33,7 +35,7 @@ export default async function Build({ searchParams }: { searchParams: Promise<Re
   const steps = (
     <form action="/build" className="filters wide pick">
       <label><span>Partner</span><select name="partner" defaultValue={brand.slug}>{brands.map((b) => <option key={b.slug} value={b.slug}>{b.name}</option>)}</select></label>
-      <label><span>Game</span><select name="game" defaultValue={game?.id ?? ""} key={game?.id}><option value="">Pick a game</option>{usable.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}</select></label>
+      <label><span>Game</span><select name="game" defaultValue={game?.id ?? ""} key={game?.id}><option value="">Pick a game</option>{usable.map((g) => <option key={g.id} value={g.id}>{g.title} ({can(g)})</option>)}</select></label>
       <button className="button quiet">{game ? "Change" : "Continue"}</button>
     </form>
   );

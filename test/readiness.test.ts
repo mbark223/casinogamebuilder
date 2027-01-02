@@ -38,12 +38,13 @@ describe("readiness", () => {
     const r = get([logo, img("key-art/h.jpg", { width: 1200, height: 628 })], "dynamic");
     expect(r.missing).toEqual(["key art of at least 1200 × 1080 px (largest is 1200 × 628)"]);
   });
-  it("video: static needs plus a 10 second recording", () => {
+  it("video: a logo and a 10 second recording, without key art or symbols", () => {
     const base = [logo, hero, ...symbols(3)];
     expect(get([...base, rec(10)], "video").ready).toBe(true);
     expect(get([...base, rec(9.9)], "video").missing).toEqual(["a recording of 10 seconds or more (longest is 9.9)"]);
     expect(get([...base, rec(null)], "video").missing).toEqual(["a recording whose length can be read"]);
-    expect(get([logo, hero, rec(12)], "video").ready).toBe(false);
+    expect(get([logo, rec(12)], "video").ready).toBe(true);
+    expect(get([hero, rec(12)], "video").missing).toEqual(["a logo"]);
   });
   it("ugc: logo and any recording", () => {
     expect(get([logo, rec(3)], "ugc").ready).toBe(true);

@@ -61,7 +61,8 @@ export function readiness(assets: ReadinessAsset[]): Readiness[] {
   const missing: Record<Format, string[]> = {
     static: staticNeeds,
     dynamic: [...logo, ...cropArt],
-    video: [...staticNeeds, ...recording],
+    // The game plays on a phone in front of the key art, or of a blurred frame of the recording if there is none.
+    video: [...logo, ...recording],
     ugc: [...logo, ...(recordings.length ? [] : ["a gameplay recording"])],
     playable: [
       ...logo,
