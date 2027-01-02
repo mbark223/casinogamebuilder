@@ -42,9 +42,13 @@ export async function liveGames(lib: Library, partner: string): Promise<Map<stri
   const rows = await lib.rows<{ game_id: string; place: string }>("select game_id, place from live_games where partner = $1 order by place", [partner]);
   return new Map([...Map.groupBy(rows, (r) => r.game_id)].map(([id, r]) => [id, r.map((x) => x.place)]));
 }
-export async function setLive(lib: Library, partner: string, gameId: string, place: string, on: boolean) {
-  if (on) await lib.rows("insert into live_games (partner, game_id, place) select $1, id, $3 from games where id = $2 on conflict do nothing", [partner, gameId, place]);
-  else await lib.rows("delete from live_games where partner = $1 and game_id = $2 and place = $3", [partner, gameId, place]);
+/** One game in one place. */
+export type Cell = [gameId: string, place: string];
+/** Ticks or clears any number of boxes, all or none of them. */
+export async function setLive(lib: Library, partner: string, cells: Cell[], on: boolean) {
+  const list = "(select (c->>0)::uuid as game_id, c->>1 as place from jsonb_array_elements($2::jsonb) c)";
+  if (on) await lib.rows(`insert into live_games (partner, game_id, place) select distinct $1, c.game_id, c.place from ${list} c join games g on g.id = c.game_id on conflict do nothing`, [partner, JSON.stringify(cells)]);
+  else await lib.rows(`delete from live_games l using ${list} c where l.partner = $1 and l.game_id = c.game_id and l.place = c.place`, [partner, JSON.stringify(cells)]);
 }
 
 type Choice = { logos: Asset[]; backgrounds: Asset[]; screens: Asset[]; characters: Asset[]; symbols: Asset[]; recordings: Asset[] };

@@ -57,7 +57,7 @@ It opens the share in Chrome as any visitor would, reads each ad's game, market 
 
 **Build ads** makes statics, videos, UGC and playables for one partner, game and market, from the game's kit and the partner's brand files.
 
-1. On **Where games are live**, tick the places where the partner carries each game. Nothing is ticked at first, and nothing can be built until it is.
+1. On **Where games are live**, tick the places where the partner carries each game. The boxes in the first row and column tick or clear a whole place, a whole game or everything, with an undo. Nothing is ticked at first, and nothing can be built until it is.
 2. On **Build ads**, pick the partner and game, then the format, the market, the offer or headline, pictures from the kit, and sizes.
 3. Each ad is checked. One with a problem is held back with the reason, and can't be approved or downloaded. The rest wait for someone to approve them; approved ads can be downloaded and show on the game's page. **Reuse** opens an earlier ad's inputs again, for an offer swap.
 
