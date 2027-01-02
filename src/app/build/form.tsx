@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { AiCreator } from "./ai-creator";
 import { AD_FORMATS, breakLines, CREATOR, EXTRAS, FILMS, MAX_HOOK, plainLines, recordingNeeded, SIZES, type AdFormat, type AdInput, type Layout, type SizeId, type Structure } from "@/lib/ad-rules";
+import { stillNeeded, type Need } from "@/lib/needs";
 
 export type Pic = { id: string; name: string; tall: boolean; clear: boolean };
 type Market = { id: string; name: string; offer: "required" | "never"; disclaimer: string; places: { name: string; live: boolean }[]; choices: { headline: string; terms: string; lines: string }[]; accents: string[] };
@@ -95,8 +96,12 @@ export function AdForm({ data }: { data: FormData }) {
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const moving = format === "video" || format === "ugc", fits: readonly SizeId[] = AD_FORMATS[format].sizes, chosen = sizes.filter((s) => fits.includes(s));
   const recording = data.recordings.find((r) => r.id === film.recording), clip = data.clips.find((c) => c.id === ugc.clip && c.state === "ready"), need = recordingNeeded({ format, film, ugc });
-  const ok = format === "playable" || (!!chosen.length && (!moving || (!!recording && film.start + need <= recording.seconds)) && (format !== "ugc" || !!clip));
   const m = data.markets.find((x) => x.id === copy.market)!, needsOffer = m.offer === "required";
+  const needs = stillNeeded({ format, places: copy.places, headline: copy.headline, terms: copy.terms, sizes: chosen, film, ugc }, { offer: m.offer, clips: data.clips, recordings: data.recordings, logos: data.art.logo.length });
+  const useClip = (c: Clip | null) => setUgc((u) => ({ ...u, clip: c?.id ?? "", start: 0, seconds: Math.min(EXTRAS.ugc.seconds, Math.floor(c?.seconds ?? 99)) }));
+  // A clip that was just made or uploaded is picked, unless another one already is.
+  useEffect(() => { if (first && !ugc.clip) useClip(first); }, [first?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const jump = (to: Need["at"]) => { const el = document.getElementById(`ad-${to}`); el?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); el?.focus({ preventScroll: true }); };
   const saved = m.choices.findIndex((c) => c.headline === copy.headline && c.terms === copy.terms);
   const change = (part: Partial<typeof copy>) => setCopy((c) => ({ ...c, ...part }));
   const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -118,12 +123,12 @@ export function AdForm({ data }: { data: FormData }) {
       <section><h2>Format</h2>
         <ul className="kinds">{data.formats.map((x) => <li key={x.id}><label className={x.ready ? "" : "off"}><input type="radio" name="format" checked={format === x.id} disabled={!x.ready} onChange={() => setFormat(x.id)} /><span><b>{AD_FORMATS[x.id].name}</b><span>{x.ready ? AD_FORMATS[x.id].about : `This kit needs ${x.missing}`}</span></span></label></li>)}</ul>
       </section>
-      <section><h2>Market</h2>
+      <section id="ad-market" tabIndex={-1}><h2>Market</h2>
         <div className="choices">{data.markets.map((x) => <label key={x.id}><input type="radio" name="market" checked={x.id === m.id} onChange={() => setCopy(fresh(x))} /> {x.name}</label>)}</div>
         <p className={needsOffer ? "rule" : "rule never"}>{needsOffer ? "Every ad needs an offer" : "Never use offer or reward wording"}</p>
         <fieldset className="choices"><legend>Where the ad runs</legend>{m.places.map((p) => <label key={p.name} className={p.live ? "" : "off"}><input type="checkbox" checked={copy.places.includes(p.name)} disabled={!p.live && !copy.places.includes(p.name)} onChange={() => change({ places: toggle(copy.places, p.name) })} /> {p.name}{!p.live && " (game not live)"}</label>)}</fieldset>
       </section>
-      <section><h2>{needsOffer ? "Offer" : "Headline"}</h2>
+      <section id="ad-copy" tabIndex={-1}><h2>{needsOffer ? "Offer" : "Headline"}</h2>
         <div className="two">
           <div>
             <label><span>{needsOffer ? "Saved offers" : "Headlines in use"}</span><select value={saved} onChange={(e) => { const c = m.choices[Number(e.target.value)]; if (c) change(c); }}>
@@ -141,8 +146,8 @@ export function AdForm({ data }: { data: FormData }) {
           </div>
         </div>
       </section>
-      {format === "ugc" && <section><h2>Creator&apos;s clip</h2>
-        <Clips data={data} market={m} value={ugc.clip} set={(c) => setUgc({ ...ugc, clip: c?.id ?? "", start: 0, seconds: Math.min(EXTRAS.ugc.seconds, Math.floor(c?.seconds ?? 99)) })} />
+      {format === "ugc" && <section id="ad-clip" tabIndex={-1}><h2>Creator&apos;s clip</h2>
+        <Clips data={data} market={m} value={ugc.clip} set={useClip} />
         {clip && <Moment key={clip.id} src={`/api/creators/${clip.id}`} start={ugc.start} most={clip.seconds - ugc.seconds} set={(start) => setUgc({ ...ugc, start })} />}
         {clip?.ai && <p>{clip.ai.heard ? <>It says: &quot;{clip.ai.heard}&quot;</> : "What it says could not be written down, so listen to all of it."}</p>}
         <div className="two">
@@ -151,7 +156,7 @@ export function AdForm({ data }: { data: FormData }) {
         </div>
         <p className="muted small">The game is cut in partway through, and the ad ends on the headline and the game. The clip&apos;s own sound is kept.{needsOffer || clip?.ai ? "" : " The creator can't mention offers or rewards in this market, and the app can't hear that for you."}</p>
       </section>}
-      {moving && <section><h2>Gameplay recording</h2>
+      {moving && <section id="ad-recording" tabIndex={-1}><h2>Gameplay recording</h2>
         <label><span>Recording from the kit</span><select value={film.recording} onChange={(e) => setFilm({ ...film, recording: e.target.value, start: 0 })}>{data.recordings.map((r) => <option key={r.id} value={r.id} disabled={r.seconds < need}>{r.name}, {time(r.seconds)}, {r.width} × {r.height}</option>)}</select></label>
         {recording && <Moment key={recording.id} src={`/api/assets/${recording.id}`} start={film.start} most={recording.seconds - need} set={(start) => setFilm({ ...film, start })} />}
         <p className="muted small">The ad uses {need.toFixed(1)} seconds from there. Pick a stretch that shows only the game, without a browser window or test menus.</p>
@@ -166,7 +171,7 @@ export function AdForm({ data }: { data: FormData }) {
         </div>
         <p className="muted small">The files for ironSource, Unity, AppLovin and Snapchat need both. Meta and Moloco use the link set in the campaign.</p>
       </section>}
-      <section><h2>Pictures from the kit</h2>
+      <section id="ad-pictures" tabIndex={-1}><h2>Pictures from the kit</h2>
         {format === "static" && <><Pictures name="screen" title="Game screenshot, shown on a phone" pics={data.art.screen} value={art.screen} set={(screen) => setArt({ ...art, screen })} none={data.symbols ? "None, use the reel symbols" : undefined} />
         {!data.art.screen.length && <p className="muted">This kit has no gameplay screenshots, so the ad shows the reel symbols instead of a phone.</p>}</>}
         <Pictures name="background" title="Background" pics={data.art.background} value={art.background} set={(background) => setArt({ ...art, background })} />
@@ -174,10 +179,11 @@ export function AdForm({ data }: { data: FormData }) {
         {format === "static" && <Pictures name="character" title="Character" pics={data.art.character} value={art.character} set={(character) => setArt({ ...art, character })} none="None" />}
         {format === "playable" && <><Pictures name="symbol" title="Symbol that lines up on the last spin" pics={data.art.symbol} value={art.symbol || data.topSymbol} set={(symbol) => setArt({ ...art, symbol })} /><p className="muted small">Pick one that pays in the real game. The reel frame and the other symbols are picked from the kit for you.</p></>}
       </section>
-      <section><h2>{format === "playable" ? "Build" : "Sizes and layout"}</h2>
+      <section id="ad-sizes" tabIndex={-1}><h2>{format === "playable" ? "Build" : "Sizes and layout"}</h2>
         {format === "playable" ? <p>One page that fits any phone, upright or sideways: three spins set in advance, then the end card.</p> : <fieldset className="choices"><legend>Sizes</legend>{Object.entries(SIZES).filter(([id]) => fits.includes(id as SizeId)).map(([id, s]) => <label key={id}><input type="checkbox" checked={sizes.includes(id as SizeId)} onChange={() => setSizes(toggle(sizes, id as SizeId))} /> {s.name} <span className="muted">{s.width} × {s.height}</span></label>)}</fieldset>}
         {(format === "static" || format === "ugc" || (format === "video" && film.structure === "cut")) && <fieldset className="choices"><legend>{format === "static" ? "Layout" : "Layout of the ending"}</legend>{([["auto", "Fit the screenshot"], ["side", "Headline beside the phone"], ["panel", "Headline on the brand panel"]] as const).map(([id, name]) => <label key={id}><input type="radio" name="layout" checked={layout === id} onChange={() => setLayout(id)} /> {name}</label>)}</fieldset>}
-        <button className="button" disabled={busy || !ok}>{busy ? "Building…" : format === "playable" || chosen.length === 1 ? "Build 1 ad" : `Build ${chosen.length} ads`}</button>
+        <div role="status">{!!needs.length && <div className="needs"><h3>Still needed before you can build</h3><ul>{needs.map((n) => <li key={n.say}>{n.say} <button type="button" className="link" onClick={() => jump(n.at)}>Go there<span className="sr">: {n.say}</span></button></li>)}</ul></div>}</div>
+        <button className="button" disabled={busy || !!needs.length}>{busy ? "Building…" : format === "playable" || chosen.length === 1 ? "Build 1 ad" : chosen.length ? `Build ${chosen.length} ads` : "Build ads"}</button>
         {moving && <p className="muted small">Each video takes about half a minute to a minute to make, one after another. You can leave the page.</p>}
         {error && <p className="warn" role="alert">{error}</p>}
       </section>
