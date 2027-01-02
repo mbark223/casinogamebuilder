@@ -1,4 +1,4 @@
-import { priceCreator, refreshCreators, startCreator } from "@/lib/ai-creators";
+import { refreshCreators, startCreator } from "@/lib/ai-creators";
 import { readBrand } from "@/lib/brand";
 import { UserError } from "@/lib/library";
 import { checkPaid } from "@/lib/paid";
@@ -14,10 +14,11 @@ export const GET = (req: Request) => answer(async () => {
   const brand = await brandOf(new URL(req.url).searchParams.get("partner"));
   return (await refreshCreators(await getLibrary(), dataDir(), brand.slug)).map((c) => ({ id: c.id, state: c.state }));
 });
-/** With ?price it only asks what the clip would cost. Without it, the clip is started and billed. */
+/** Starts a clip, which is billed. The spending limits are kept in startCreator. */
 export const POST = (req: Request) => answer(async () => {
   const b = await req.json().catch(() => null), brand = await brandOf(b?.partner);
-  if (new URL(req.url).searchParams.has("price")) return priceCreator(b, brand);
+  // Pages opened before the price step was removed ask for one first. That must never start a clip.
+  if (new URL(req.url).searchParams.has("price")) throw new UserError("This page has been updated. Reload it and try again.");
   await checkPaid(b?.paidPassword);
   return startCreator(await getLibrary(), brand, b);
 });

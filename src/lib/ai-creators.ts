@@ -1,4 +1,4 @@
-// Makes AI creators on fal: checks the words, shows the price, starts the clip, then saves it and writes down what it says.
+// Makes AI creators on fal: checks the words and the spending limits, starts the clip, then saves it and writes down what it says.
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
 import { mkdir, rename, rm, stat } from "node:fs/promises";
@@ -12,6 +12,7 @@ import { Fal, settings, type Input } from "./fal";
 import { UserError, type Library } from "./library";
 import { AGES, AI_MODELS, buildCreatorPrompt, checkLook, checkScript, MAX_LOOK, MAX_SCRIPT, MOODS, PLACES, type Persona } from "./persona";
 import { probe } from "./probe";
+import { release, reserve } from "./spend";
 
 export function parsePersona(b: any, brand: Brand) {
   const market = brand.markets.find((m) => m.id === b?.market), model = AI_MODELS.find((m) => m.id === b?.model);
@@ -28,31 +29,24 @@ export function parsePersona(b: any, brand: Brand) {
   return { persona, model, prompt, input };
 }
 
-/** Includes a cent for writing down what the clip says. */
-async function price(o: ReturnType<typeof parsePersona>, fal: Fal): Promise<{ usd: number; about: boolean }> {
-  try { return { usd: (Math.round((await fal.price(o.model.id, o.input, "9:16")) * 100) + 1) / 100, about: false }; } catch (e) {
+/** For the spending limits; the page shows no price. Includes a cent for writing down what the clip says. */
+export async function priceOf(o: ReturnType<typeof parsePersona>, fal: Fal): Promise<number> {
+  try { return (Math.round((await fal.price(o.model.id, o.input, "9:16")) * 100) + 1) / 100; } catch (e) {
     if (!o.model.rate || !(e instanceof UserError)) throw e;
     // These clips can run 0.7 seconds over, and the extra is billed.
-    return { usd: (Math.ceil(o.model.rate * (o.persona.seconds + 0.7) * 100 - 1e-6) + 1) / 100, about: true };
+    return (Math.ceil(o.model.rate * (o.persona.seconds + 0.7) * 100 - 1e-6) + 1) / 100;
   }
-}
-export function priceCreator(body: unknown, brand: Brand, fal = new Fal(), s = settings()) {
-  const o = parsePersona(body, brand);
-  if (!s.key) throw new UserError("fal is not connected yet.");
-  return price(o, fal);
 }
 
 export async function startCreator(lib: Library, brand: Brand, body: any, fal = new Fal(), s = settings()): Promise<{ id: string }> {
   const o = parsePersona(body, brand);
   if (!s.key) throw new UserError("fal is not connected yet.");
-  const { usd } = await price(o, fal);
-  if (usd > s.maxUsd) throw new UserError(`This clip costs $${usd.toFixed(2)}, over the limit of $${s.maxUsd.toFixed(2)} a clip.`);
-  if (!(typeof body.agreedUsd === "number" && usd <= body.agreedUsd + 0.005)) throw new UserError(`The price is now $${usd.toFixed(2)}. Check it and start again.`);
-  const id = randomUUID(), name = `AI, ${o.persona.age}: ${o.persona.script.slice(0, 60)}`;
+  const usd = await priceOf(o, fal), id = randomUUID(), name = `AI, ${o.persona.age}: ${o.persona.script.slice(0, 60)}`;
+  await reserve(lib, id, usd, s);
   await lib.rows("insert into creator_clips (id, partner, name, ext, mime, bytes, seconds, width, height, state, ai) values ($1,$2,$3,'.mp4','video/mp4',0,$4,0,0,'waiting',$5::jsonb)",
     [id, brand.slug, name, o.persona.seconds, JSON.stringify({ model: o.model.name, prompt: o.prompt, script: o.persona.script, usd, heard: null })]);
   try { await lib.rows("update creator_clips set request_id = $2 where id = $1", [id, await fal.start(o.model.id, o.input)]); }
-  catch (e) { await fail(lib, id, e instanceof UserError ? e.message : "The clip could not be started."); throw e; }
+  catch (e) { await release(lib, id, e); await fail(lib, id, e instanceof UserError ? e.message : "The clip could not be started."); throw e; }
   return { id };
 }
 const fail = (lib: Library, id: string, why: string) => lib.rows("update creator_clips set state = 'failed', error = $2 where id = $1", [id, why]);

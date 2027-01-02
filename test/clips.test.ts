@@ -85,7 +85,7 @@ describe("motion clips", () => {
     const go = (agreedUsd?: number) => startClip(lib, game, { ...order, assetId, agreedUsd }, api(), env());
     await expect(go(0.5)).rejects.toThrow("The price is now $0.93");
     await expect(go()).rejects.toThrow("The price is now");
-    quote.cost_total = "5.01"; await expect(go(9)).rejects.toThrow("over the limit of $5.00");
+    quote.cost_total = "5.01"; await expect(go(9)).rejects.toThrow("over the spending limit for one clip");
     quote.status = "partial"; await expect(go(9)).rejects.toThrow("did not give a price");
     quote = { status: "complete", cost_total: null }; await expect(go(9)).rejects.toThrow("did not give a price");
     expect(seen.every((r) => r.url.startsWith("/v1/models/pricing/"))).toBe(true);

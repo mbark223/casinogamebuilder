@@ -2,14 +2,12 @@
 // Every frame is drawn here, and the disclaimer band is drawn last on every one of them.
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import path from "node:path";
 import { createCanvas, ImageData, type Canvas, type SKRSContext2D } from "@napi-rs/canvas";
-import installed from "@ffmpeg-installer/ffmpeg";
 import { CUT_IN, END_CARD, FILMS, type Structure } from "./ad-rules";
+import { ffmpeg as binary } from "./ffmpeg";
 import { fillPanel, type Art, type Box, type Layers } from "./compose";
 
 export const FPS = 30;
-const binary = () => process.env.FFMPEG_PATH || path.resolve(/* turbopackIgnore: true */ installed.path);
 
 function run(args: string[], take?: (chunk: Buffer) => void): Promise<string> {
   return new Promise((ok, no) => {
