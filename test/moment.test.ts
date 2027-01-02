@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ffmpeg } from "@/lib/ffmpeg";
 import { openLibrary, type Library } from "@/lib/library";
-import { bestStart, momentIn, readSteps } from "@/lib/moment";
+import { bestStart, momentIn, readSteps, type Step } from "@/lib/moment";
 
 let dir: string, file: string;
 beforeAll(async () => {
@@ -24,6 +24,14 @@ describe("the best moment of a recording", () => {
       const start = bestStart(steps, length, 21);
       expect(start).toBeGreaterThanOrEqual(5); expect(start + length).toBeLessThanOrEqual(17.5);
     }
+  });
+  it("is not fooled by a trailer that closes on the card it opened with", () => {
+    // A detailed card at both ends, and two game screens in between that each show only for a few seconds.
+    const screen = (seed: number) => Float32Array.from({ length: 256 }, (_, i) => (i * i * seed + i * 31) % 256);
+    const run = (seed: number, n: number, moves: number): Step[] => Array.from({ length: n }, () => ({ still: 0.6, moves, detail: 20, jump: 3, look: screen(seed) }));
+    const steps = [...run(7, 6, 0.3), ...run(11, 9, 0.1), ...run(13, 9, 0.1), ...run(11, 9, 0.1), ...run(7, 6, 0.3)];
+    const start = bestStart(steps, 3);
+    expect(start).toBeGreaterThanOrEqual(3); expect(start + 3).toBeLessThanOrEqual(16.5);
   });
   it("never starts too late for the ad to fit, and copes with a recording as long as the ad", async () => {
     const steps = await readSteps(file);

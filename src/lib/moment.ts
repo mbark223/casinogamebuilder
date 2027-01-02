@@ -69,9 +69,12 @@ export function playfulness(steps: Step[]): number[] {
   const usual = [...steps.map((s) => s.detail)].sort((a, b) => a - b)[Math.floor(steps.length * 0.75)] || 1;
   // A game comes back to the same screen again and again. A title card is seen once, for a moment.
   const enough = Math.min(24, Math.max(6, steps.length * 0.25));
-  const rims = steps.map((s) => rim(s.look));
+  const rims = steps.map((s) => rim(s.look)), ends = [rims.slice(0, 4), rims.slice(-4)];
   return steps.map((s, i) => {
-    const seen = Math.min(1, rims.filter((o) => alike(rims[i], o) > 0.85).length / enough);
+    const times = rims.filter((o) => alike(rims[i], o) > 0.85).length;
+    // Trailers open and close on the same card. In a plain recording the ends are the game itself, which then fills most of it.
+    const card = times < steps.length * 0.35 && ends.every((end) => end.some((e) => alike(rims[i], e) > 0.85));
+    const seen = Math.min(1, times / enough) * (card ? 0.2 : 1);
     const full = Math.min(1, Math.max(0, (s.detail / usual - 0.5) / 0.35));
     const framed = Math.min(1, s.still / 0.3), lively = Math.min(1, s.moves / 0.25);
     return seen * full * (0.45 + 0.25 * framed + 0.3 * lively * framed);
@@ -96,7 +99,7 @@ export function bestStart(steps: Step[], length: number, duration = steps.length
 }
 
 /** Raise this when the rules above change, so that earlier picks are made again. */
-const RULES = 1;
+const RULES = 2;
 const holder = globalThis as unknown as { moments?: { last: Promise<unknown>; steps: Map<string, Promise<Step[]>> } };
 
 /** The same for a recording in the library. Picks are kept, and recordings are read one at a time, since that is heavy work. */
