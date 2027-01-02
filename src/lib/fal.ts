@@ -15,13 +15,15 @@ const TROUBLE: Record<number, string> = {
 };
 
 export function settings(env: Env = process.env) {
-  const max = Number(env.FAL_MAX_USD ?? 5), test = env.FAL_TEST_URL?.replace(/\/$/, "");
+  const max = Number(env.FAL_MAX_USD ?? 5), month = Number(env.FAL_MONTH_USD?.trim() || NaN), test = env.FAL_TEST_URL?.replace(/\/$/, "");
   return {
     key: env.FAL_KEY?.trim() || null,
     queue: test ?? "https://queue.fal.run", files: test ?? "https://rest.fal.ai", direct: test ?? "https://fal.run", platform: test ?? "https://api.fal.ai",
     /** Real kits may be sent, as decided on 2026-12-31. FAL_KITS=placeholders stops that again. */
     realKits: env.FAL_KITS !== "placeholders",
     maxUsd: Number.isFinite(max) && max > 0 ? max : 5,
+    /** For all paid clips in a calendar month. Null is no limit; 0 stops them all. */
+    monthUsd: Number.isFinite(month) && month >= 0 ? month : null,
   };
 }
 

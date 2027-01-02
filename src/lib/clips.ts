@@ -5,6 +5,7 @@ import sharp from "sharp";
 import { Fal, inputFor, settings } from "./fal";
 import { UserError, type Asset, type Clip, type Game, type Library } from "./library";
 import { buildPrompt, MODELS, MOVES, SHAPES, type MoveId } from "./motion";
+import { release, reserve } from "./spend";
 
 export type Order = { assetId: string; model: string; move: MoveId; shape: string; seconds: number; resolution: string; direction: string };
 const LONG_SIDE: Record<string, number> = { "4k": 3840, "1080p": 1920, "720p": 1280, "480p": 854 };
@@ -37,7 +38,6 @@ export async function startClip(lib: Library, game: Game, body: any, fal = new F
   if (!game.placeholder && !s.realKits) throw new UserError("Sending real kits to fal is switched off in this app's settings.");
   // The price is checked again here, so nobody pays more than the price they saw.
   const usd = await fal.price(o.model.id, o.input(""), o.shape.id);
-  if (usd > s.maxUsd) throw new UserError(`This clip costs $${usd.toFixed(2)}, over the limit of $${s.maxUsd.toFixed(2)} a clip.`);
   if (!(typeof body.agreedUsd === "number" && usd <= body.agreedUsd + 0.005)) throw new UserError(`The price is now $${usd.toFixed(2)}. Check it and start again.`);
 
   const chunks: Buffer[] = [];
@@ -46,11 +46,14 @@ export async function startClip(lib: Library, game: Game, body: any, fal = new F
   const [width, height] = r >= 1 ? [long, Math.round(long / r)] : [Math.round(long * r), long];
   const jpeg = await sharp(Buffer.concat(chunks)).rotate().resize(width, height, { fit: "cover" }).jpeg({ quality: 95, chromaSubsampling: "4:4:4" }).toBuffer();
 
-  const clip = await lib.addClip({ id: randomUUID(), gameId: game.id, source: asset.path, model: o.model.name, prompt: o.prompt, shape: o.shape.id, seconds: o.seconds, resolution: o.resolution, usd });
+  const id = randomUUID();
+  await reserve(lib, id, usd, s);
+  const clip = await lib.addClip({ id, gameId: game.id, source: asset.path, model: o.model.name, prompt: o.prompt, shape: o.shape.id, seconds: o.seconds, resolution: o.resolution, usd });
   try {
     const requestId = await fal.start(o.model.id, o.input(await fal.upload(jpeg)));
     return await lib.updateClip(clip.id, { requestId });
   } catch (e) {
+    await release(lib, id, e);
     await lib.updateClip(clip.id, { status: "failed", error: e instanceof UserError ? e.message : "The clip could not be started." });
     throw e;
   }
