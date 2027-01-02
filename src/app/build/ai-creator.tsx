@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AGES, AI_REMINDER, AI_MODELS, checkLook, checkScript, MAX_LOOK, MAX_SCRIPT, MOODS, PLACES, wordsThatFit } from "@/lib/persona";
 
-type Props = { partner: string; brand: string; game: string; market: { id: string; name: string; offer: "required" | "never" }; connected: boolean };
+type Props = { partner: string; brand: string; game: string; market: { id: string; name: string; offer: "required" | "never" }; connected: boolean; askPaid: boolean };
 type Price = { usd: number; about: boolean };
 const post = async (url: string, body: unknown) => {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), back = await res.json().catch(() => null);
@@ -12,17 +12,17 @@ const post = async (url: string, body: unknown) => {
 };
 
 /** Describe someone, write their words, see the price, then make the clip. Any change after that asks for the price again. */
-export function AiCreator({ partner, brand, game, market, connected }: Props) {
+export function AiCreator({ partner, brand, game, market, connected, askPaid }: Props) {
   const router = useRouter();
   const [who, setWho] = useState({ look: "", age: AGES[1] as string, place: PLACES[0].id as string, mood: MOODS[0].id as string, model: AI_MODELS[0].id, seconds: 8, script: `Have you seen ${game}? It's on ${brand}. Open the app and take a look.` });
-  const [price, setPrice] = useState<Price | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [price, setPrice] = useState<Price | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(""), [paidPassword, setPaidPassword] = useState("");
   const set = (part: Partial<typeof who>) => { setWho({ ...who, ...part }); setPrice(null); setError(""); };
   useEffect(() => setPrice(null), [market.id]);
   const model = AI_MODELS.find((m) => m.id === who.model)!, never = market.offer === "never" ? market.name : null;
   const problems = [...checkLook(who.look), ...checkScript(who.script, who.seconds, never)];
   async function run(work: () => Promise<void>) {
     setBusy(true); setError("");
-    try { await work(); } catch (e) { setError((e as Error).message); setPrice(null); }
+    try { await work(); } catch (e) { setError((e as Error).message); if (!/password/.test((e as Error).message)) setPrice(null); }
     setBusy(false);
   }
   const body = { ...who, partner, market: market.id };
@@ -40,7 +40,8 @@ export function AiCreator({ partner, brand, game, market, connected }: Props) {
       <label className="short"><span>Length in seconds</span><input type="number" min={model.seconds.min} max={model.seconds.max} step={1} value={who.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })} /></label>
       <p className="muted small">About {wordsThatFit(who.seconds)} words fit. The creator isn&apos;t a real player, so the words can&apos;t claim to have played or won. {AI_REMINDER}</p>
       {!!problems.length && <ul className="why warn">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
-      {price ? <p><button type="button" className="button" disabled={busy} onClick={() => run(async () => { await post("/api/creators/ai", { ...body, agreedUsd: price.usd }); setPrice(null); router.refresh(); })}>{busy ? "Starting…" : `Make it for ${price.about ? "about " : ""}$${price.usd.toFixed(2)}`}</button></p>
+      {price && askPaid && <label className="short"><span>Password for paid clips</span><input type="password" autoComplete="off" value={paidPassword} onChange={(e) => setPaidPassword(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} /></label>}
+      {price ? <p><button type="button" className="button" disabled={busy || (askPaid && !paidPassword)} onClick={() => run(async () => { await post("/api/creators/ai", { ...body, agreedUsd: price.usd, paidPassword }); setPrice(null); router.refresh(); })}>{busy ? "Starting…" : `Make it for ${price.about ? "about " : ""}$${price.usd.toFixed(2)}`}</button></p>
         : <p><button type="button" className="button quiet" disabled={busy || !!problems.length} onClick={() => run(async () => setPrice(await post("/api/creators/ai?price", body)))}>{busy ? "Asking fal…" : "Check the price"}</button></p>}
       {error && <p className="warn" role="alert">{error}</p>}
     </div>

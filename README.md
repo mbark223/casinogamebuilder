@@ -111,10 +111,11 @@ A game's Motion clips page animates one key art picture with a video model on [f
 | Setting | What it does |
 | --- | --- |
 | `FAL_KEY` | An API key from fal.ai/dashboard/keys. The "API" type is enough. Clips are paid from that fal account's credits. |
+| `PAID_PASSWORD` | Online only: a second password, 12 characters or more and not the team password, asked for before every paid clip. Without it, paid clips are off online. |
 | `FAL_KITS=placeholders` | Stops real kits from being sent to fal. Without it, the picture someone picks is sent when they accept the price. |
 | `FAL_MAX_USD` | The most one clip may cost. The default is 5. |
 
-- On your own computer, put the settings in `.env.local`, which git ignores. On the Google Cloud server, the key is the optional secret `kit-fal-key`, and the other two go in `/etc/kit-library.env`.
+- On your own computer, put the settings in `.env.local`, which git ignores. On the Google Cloud server, the key is the optional secret `kit-fal-key`, the second password is `kit-paid-password`, and the other two go in `/etc/kit-library.env`.
 - `npm run fal:example` makes one 5 second Seedance 2.5 clip, to check the key. It is billed.
 - fal deletes the picture after a day and its copy of the clip after a week. The app saves the clip when someone has the page open. fal's API terms say it does not train on client content, except with models marked "Pending Enterprise Ready". The models here were all marked ready in December 2026.
 - Models, movements and the rules added to every prompt are in `src/lib/motion.ts`. Once a day the page asks fal for newer video models and names them. To add one, copy its input rules from its API page on fal.

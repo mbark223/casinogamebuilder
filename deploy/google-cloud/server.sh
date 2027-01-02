@@ -39,7 +39,7 @@ sudo -u kits npm run build
 systemctl restart kit-library
 EOF
 
-  # Reads the team password and the fal key from Secret Manager into memory only.
+  # Reads the passwords and the fal key from Secret Manager into memory only.
   cat > /usr/local/bin/kit-password <<'EOF'
 #!/bin/bash
 set -euo pipefail
@@ -48,10 +48,12 @@ TOKEN=$(md instance/service-accounts/default/token | python3 -c 'import json,sys
 umask 077
 secret() { curl -sf -H "Authorization: Bearer $TOKEN" "https://secretmanager.googleapis.com/v1/projects/$(md project/project-id)/secrets/$1/versions/latest:access"; }
 secret kit-team-password | python3 -c 'import base64,json,sys; print("TEAM_PASSWORD=" + json.dumps(base64.b64decode(json.load(sys.stdin)["payload"]["data"]).decode().strip()))' > /run/kit-library.env
-# Optional: the fal API key.
-if KEY=$(secret kit-fal-key); then
-  printf %s "$KEY" | python3 -c 'import base64,json,sys; print("FAL_KEY=" + json.dumps(base64.b64decode(json.load(sys.stdin)["payload"]["data"]).decode().strip()))' >> /run/kit-library.env
-fi
+# Optional: the fal API key, and the second password that paid clips need.
+for pair in FAL_KEY:kit-fal-key PAID_PASSWORD:kit-paid-password; do
+  if VALUE=$(secret "${pair#*:}"); then
+    printf %s "$VALUE" | NAME=${pair%%:*} python3 -c 'import base64,json,os,sys; print(os.environ["NAME"] + "=" + json.dumps(base64.b64decode(json.load(sys.stdin)["payload"]["data"]).decode().strip()))' >> /run/kit-library.env
+  fi
+done
 EOF
 
   cat > /usr/local/bin/kit-import <<EOF

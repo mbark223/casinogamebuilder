@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { canAnimate } from "@/lib/clips";
 import { settings } from "@/lib/fal";
 import { newModels } from "@/lib/motion";
+import { paidState } from "@/lib/paid";
 import { getLibrary } from "@/lib/server";
 import { Motion } from "./motion";
 
@@ -19,6 +20,7 @@ export default async function MotionPage({ params }: { params: Promise<{ slug: s
   if (!game) notFound();
   const s = settings(), [clips, added] = await Promise.all([lib.listClips(game.id), fresh()]);
   const blocked = !s.key ? "fal is not connected yet. The README says how to add the API key."
+    : paidState() === "not-set-up" ? "Paid clips are switched off on this site."
     : !game.placeholder && !s.realKits ? "Sending real kits to fal is switched off in this app's settings." : "";
   return (
     <>
@@ -27,7 +29,7 @@ export default async function MotionPage({ params }: { params: Promise<{ slug: s
       <p className="lead">An AI video model on fal animates one picture from this kit. A clip is a building block, not an ad. It still needs the market&apos;s disclaimer, an offer in the US, and approval. It never counts as a gameplay recording.</p>
       {blocked && <p className="notice">{blocked}</p>}
       {!!added.length && <p className="muted small">New on fal and not set up here yet: {added.join(", ")}</p>}
-      <Motion game={{ id: game.id, slug: game.slug, title: game.title }} blocked={!!blocked} first={clips}
+      <Motion game={{ id: game.id, slug: game.slug, title: game.title }} blocked={!!blocked} askPaid={paidState() === "ask"} first={clips}
         art={game.assets.filter(canAnimate).map((a) => ({ id: a.id, name: a.path.split("/").at(-1)! }))} />
     </>
   );

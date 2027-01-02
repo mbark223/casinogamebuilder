@@ -5,7 +5,7 @@ export const COOKIE = "kit-session";
 export const DAYS = 30;
 type Env = Record<string, string | undefined>;
 
-const isHosted = (env: Env) => !!(env.HOSTED || env.RAILWAY_ENVIRONMENT || env.RENDER || env.TEAM_PASSWORD);
+export const isHosted = (env: Env) => !!(env.HOSTED || env.RAILWAY_ENVIRONMENT || env.RENDER || env.TEAM_PASSWORD);
 const password = (env: Env) => ((env.TEAM_PASSWORD ?? "").length >= 12 ? env.TEAM_PASSWORD! : null);
 const digest = (s: string) => createHash("sha256").update(s).digest();
 const sign = (pw: string, expires: string) => createHmac("sha256", digest(`kit-session:${pw}`)).update(expires).digest("base64url");
