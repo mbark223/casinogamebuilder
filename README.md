@@ -111,7 +111,7 @@ A game's Motion clips page animates one key art picture with a video model on [f
 | Setting | What it does |
 | --- | --- |
 | `FAL_KEY` | An API key from fal.ai/dashboard/keys. The "API" type is enough. Clips are paid from that fal account's credits. |
-| `PAID_PASSWORD` | Online only: a second password, 12 characters or more and not the team password, asked for before every paid clip. Without it, paid clips are off online. |
+| `PAID_PASSWORD` | Online only: a second password, 8 characters or more and not the team password, asked for before every paid clip. Without it, paid clips are off online. |
 | `FAL_KITS=placeholders` | Stops real kits from being sent to fal. Without it, the picture someone picks is sent when they accept the price. |
 | `FAL_MAX_USD` | The most one clip may cost. The default is 5. |
 

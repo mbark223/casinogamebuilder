@@ -15,6 +15,10 @@ describe("paid clips", () => {
       await expect(checkPaid(bad, env, quick)).rejects.toThrow("switched off");
     }
   });
+  it("can have a second password of 8 characters or more", () => {
+    expect(paidState({ ...hosted, PAID_PASSWORD: "eightchr" })).toBe("ask");
+    expect(paidState({ ...hosted, PAID_PASSWORD: "sevench" })).toBe("not-set-up");
+  });
   it("need the second password online, every time", async () => {
     expect(paidState(hosted)).toBe("ask");
     await expect(checkPaid(PW, hosted, quick)).resolves.toBeUndefined();

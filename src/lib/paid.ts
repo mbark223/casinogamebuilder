@@ -10,7 +10,7 @@ const halfSecond = () => new Promise<void>((ok) => setTimeout(ok, 500));
 export function paidState(env: Env = process.env): "open" | "ask" | "not-set-up" {
   if (!isHosted(env)) return "open";
   const pw = env.PAID_PASSWORD ?? "";
-  return pw.length >= 12 && pw !== env.TEAM_PASSWORD ? "ask" : "not-set-up";
+  return pw.length >= 8 && pw !== env.TEAM_PASSWORD ? "ask" : "not-set-up";
 }
 
 // Wrong guesses are answered one at a time, as at sign-in.
