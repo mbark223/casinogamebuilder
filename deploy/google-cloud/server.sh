@@ -2,7 +2,7 @@
 # Runs as root on the server at every start. The first run installs everything; later runs change nothing.
 set -euo pipefail
 REPO=https://github.com/mbark223/casinogamebuilder
-BRANCH=phase-1-library
+BRANCH=hosted
 NODE=v22.24.0
 APP=/opt/kit-library
 DATA=/mnt/kits
