@@ -9,6 +9,8 @@ export interface Storage {
   putFile(key: string, tempFile: string): Promise<void>;
   putBytes(key: string, bytes: Buffer): Promise<void>;
   open(key: string, range?: { start: number; end: number }): Readable;
+  /** A path on this computer, for tools that only read files. Object storage would have to download it first. */
+  local(key: string): Promise<string>;
   remove(key: string): Promise<void>;
   removeAll(prefix: string): Promise<void>;
 }
@@ -29,6 +31,7 @@ export class DiskStorage implements Storage {
     await writeFile(this.at(key), bytes);
   }
   open(key: string, range?: { start: number; end: number }) { return createReadStream(this.at(key), range); }
+  async local(key: string) { return this.at(key); }
   async remove(key: string) { await rm(this.at(key), { force: true }); }
   async removeAll(prefix: string) { await rm(this.at(prefix), { recursive: true, force: true }); }
 }

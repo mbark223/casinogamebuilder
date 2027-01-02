@@ -6,6 +6,7 @@ import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { PGlite } from "@electric-sql/pglite";
 import yazl from "yazl";
+import { BUILT_SCHEMA } from "./built-schema";
 import { cleanAssetPath, slugify, type Category } from "./plan";
 import { probe } from "./probe";
 import { readiness, type Readiness, type ReadinessAsset } from "./readiness";
@@ -91,7 +92,7 @@ const toGame = (r: GameRow, rows: AssetRow[]): Game => {
 export class Library {
   constructor(private db: PGlite, private storage: Storage, private tempDir: string) {}
 
-  private async rows<T>(sql: string, params: unknown[] = []) { return (await this.db.query<T>(sql, params)).rows; }
+  async rows<T>(sql: string, params: unknown[] = []) { return (await this.db.query<T>(sql, params)).rows; }
 
   async saveGame(input: GameInput): Promise<{ id: string; slug: string }> {
     const provider = input.provider.trim(), title = input.title.trim();
@@ -202,11 +203,17 @@ export class Library {
     return g ? toGame(g, await this.rows<AssetRow>("select * from assets where game_id = $1 order by path", [g.id])) : null;
   }
 
+  async gameById(id: string): Promise<Game | null> {
+    const [g] = await this.rows<{ slug: string }>("select slug from games where id::text = $1", [id]);
+    return g ? this.getGame(g.slug) : null;
+  }
+
   async readAsset(id: string) {
     const [a] = await this.rows<AssetRow>("select * from assets where id = $1", [id]);
     return a ? {
       asset: toAsset(a),
       open: (range?: { start: number; end: number }) => this.storage.open(a.storage_key, range),
+      local: () => this.storage.local(a.storage_key),
       openThumb: a.thumb_key ? () => this.storage.open(a.thumb_key!) : null,
     } : null;
   }
@@ -290,5 +297,6 @@ export async function openLibrary(dataDir: string): Promise<Library> {
   await mkdir(path.join(dataDir, "files"), { recursive: true });
   const db = await PGlite.create(path.join(dataDir, "db"));
   await db.exec(SCHEMA);
+  await db.exec(BUILT_SCHEMA);
   return new Library(db, new DiskStorage(path.join(dataDir, "files")), temp);
 }

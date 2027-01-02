@@ -4,12 +4,15 @@ import { notFound } from "next/navigation";
 import { AssetActions, DeleteGame } from "@/components/actions";
 import { Campaigns } from "@/components/ads";
 import { GameArt } from "@/components/art";
+import { BuiltAds } from "@/components/built-ads";
 import { filterAds, groupAds, listAds } from "@/lib/ads";
 import { listBrands } from "@/lib/brand";
+import { canBuild, listBuilt } from "@/lib/built";
 import type { Asset } from "@/lib/library";
 import { CATEGORIES, type Category } from "@/lib/plan";
 import { FORMAT_NAMES, list } from "@/lib/readiness";
 import { dataDir, getLibrary } from "@/lib/server";
+import "../../build/build.css";
 
 export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ slug: string }> };
@@ -39,6 +42,8 @@ export default async function GamePage(p: Props) {
   const needsClear = (a: Asset) => a.kind === "image" && !a.transparent && (a.category === "logo" || a.category === "symbols");
   const others = game.assets.filter((a) => a.category === "other");
   const partners = (await Promise.all((await listBrands(dataDir())).map(async (b) => ({ ...b, ads: filterAds(await listAds(dataDir(), b.slug), { game: game.title }) })))).filter((b) => b.ads.length);
+  const built = await listBuilt(await getLibrary(), { gameId: game.id, approved: true });
+  const marketNames = Object.fromEntries((await listBrands(dataDir())).flatMap((b) => b.markets.map((m) => [m.id, m.name])));
   return (
     <>
       <p className="back"><Link href="/">All games</Link></p>
@@ -62,7 +67,9 @@ export default async function GamePage(p: Props) {
             </li>
           ))}
         </ul>
+        {canBuild(game) && <p className="build"><Link href={`/build?game=${game.id}`} className="button">Build ads</Link></p>}
       </section>
+      {!!built.length && <section><h2>Approved ads built here <span className="muted">{built.length}</span></h2><BuiltAds ads={built} markets={marketNames} reuse /></section>}
       {partners.map((b) => {
         const all = groupAds(b.ads), some = all.slice(0, 3);
         return (
