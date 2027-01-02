@@ -21,7 +21,8 @@ export const MOODS = [
   { id: "dry", name: "Dry and funny", text: "dry and lightly amused, with small pauses" },
 ] as const;
 export const MAX_LOOK = 160, MAX_SCRIPT = 400, WORDS_A_SECOND = 2.6;
-export const AI_LABEL = "AI-generated person";
+/** The ad itself doesn't say so, so whoever uploads it has to. */
+export const AI_REMINDER = "The ad doesn't say that this person is AI-generated, so switch on the ad platform's own AI label when you upload it.";
 
 export type Persona = { look: string; age: (typeof AGES)[number]; place: (typeof PLACES)[number]["id"]; mood: (typeof MOODS)[number]["id"]; script: string; seconds: number; model: string };
 
@@ -79,6 +80,6 @@ export function checkSpoken(clip: { script: string; heard: string | null }, head
     const want: string[] = words(clip.script), got: string[] = words(clip.heard), missing = want.filter((w) => !got.includes(w)), added = got.filter((w) => !want.includes(w));
     if (missing.length + added.length > Math.max(1, want.length * 0.12)) notes.push(`The creator does not quite say what was written. It sounds like: ${clip.heard}`);
   }
-  notes.push(`The ad is labeled "${AI_LABEL}" while the creator is on screen. Also switch on the ad platform's own AI label.`);
+  notes.push(AI_REMINDER);
   return { problems: [...new Set(problems)], notes };
 }

@@ -7,11 +7,11 @@ import { Readable } from "node:stream";
 import sharp from "sharp";
 import { AD_FORMATS, checkDrawn, checkInput, CREATOR, EXTRAS, FILMS, MAX_HOOK, recordingNeeded, SIZES, termsFor, type AdFormat, type AdInput, type SizeId, type Structure } from "./ad-rules";
 import { readBrand, type Brand, type Market } from "./brand";
-import { composeAd, drawHook, drawLabel, drawLayers, loadSources, ownFonts, type Picture } from "./compose";
+import { composeAd, drawHook, drawLayers, loadSources, ownFonts, type Picture } from "./compose";
 import { readClip } from "./creators";
 import { bandDrift, makeFilm, still } from "./film";
 import { UserError, type Asset, type Game, type Library } from "./library";
-import { AI_LABEL, checkSpoken } from "./persona";
+import { checkSpoken } from "./persona";
 import { checkPlayable, forNetwork, makePlayable, NETWORKS, plainSymbols, snapchatZip, topSymbol, type Network } from "./playable";
 
 /** "making" while a video is being drawn, "failed" when it could not be. */
@@ -192,7 +192,7 @@ export async function buildAds(lib: Library, dataDir: string, input: AdInput): P
         const seen = checkDrawn(layers.drawn, market, input);
         const { seconds } = await makeFilm({
           layers, brandLogo: art.brandLogo, background: art.background, out, recording: { file: recording, start }, structure: input.film.structure, sound: input.film.sound,
-          ...(person && { creator: { file: person.file, start: input.ugc.start, seconds: input.ugc.seconds, hook: input.ugc.hook ? drawHook(input.ugc.hook, size, layers.bandTop, dataDir, brand.slug) : null, label: person.ai ? drawLabel(AI_LABEL, size, layers.bandTop, dataDir, brand.slug) : null } }),
+          ...(person && { creator: { file: person.file, start: input.ugc.start, seconds: input.ugc.seconds, hook: input.ugc.hook ? drawHook(input.ugc.hook, size, layers.bandTop, dataDir, brand.slug) : null } }),
           progress: (p) => { if (!waiting.has(id)) throw new Error("deleted"); waiting.set(id, p); },
         });
         if ((await bandDrift(out, layers, seconds)) > MOST_DRIFT) seen.problems.push("The disclaimer is not the same all the way through the finished video.");

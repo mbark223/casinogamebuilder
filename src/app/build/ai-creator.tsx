@@ -1,7 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AGES, AI_LABEL, AI_MODELS, checkLook, checkScript, MAX_LOOK, MAX_SCRIPT, MOODS, PLACES, wordsThatFit } from "@/lib/persona";
+import { AGES, AI_REMINDER, AI_MODELS, checkLook, checkScript, MAX_LOOK, MAX_SCRIPT, MOODS, PLACES, wordsThatFit } from "@/lib/persona";
 
 type Props = { partner: string; brand: string; game: string; market: { id: string; name: string; offer: "required" | "never" }; connected: boolean };
 type Price = { usd: number; about: boolean };
@@ -38,7 +38,7 @@ export function AiCreator({ partner, brand, game, market, connected }: Props) {
       <label><span>What they look like, if you want to say. Invent someone, never a real person</span><input value={who.look} maxLength={MAX_LOOK} placeholder="short graying hair, glasses, denim shirt" onChange={(e) => set({ look: e.target.value })} /></label>
       <label><span>What they say</span><textarea rows={3} value={who.script} maxLength={MAX_SCRIPT} onChange={(e) => set({ script: e.target.value })} /></label>
       <label className="short"><span>Length in seconds</span><input type="number" min={model.seconds.min} max={model.seconds.max} step={1} value={who.seconds} onChange={(e) => set({ seconds: Number(e.target.value) })} /></label>
-      <p className="muted small">About {wordsThatFit(who.seconds)} words fit. The creator isn&apos;t a real player, so the words can&apos;t claim to have played or won. The ad is labeled &quot;{AI_LABEL}&quot; while they are on screen.</p>
+      <p className="muted small">About {wordsThatFit(who.seconds)} words fit. The creator isn&apos;t a real player, so the words can&apos;t claim to have played or won. {AI_REMINDER}</p>
       {!!problems.length && <ul className="why warn">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
       {price ? <p><button type="button" className="button" disabled={busy} onClick={() => run(async () => { await post("/api/creators/ai", { ...body, agreedUsd: price.usd }); setPrice(null); router.refresh(); })}>{busy ? "Starting…" : `Make it for ${price.about ? "about " : ""}$${price.usd.toFixed(2)}`}</button></p>
         : <p><button type="button" className="button quiet" disabled={busy || !!problems.length} onClick={() => run(async () => setPrice(await post("/api/creators/ai?price", body)))}>{busy ? "Asking fal…" : "Check the price"}</button></p>}

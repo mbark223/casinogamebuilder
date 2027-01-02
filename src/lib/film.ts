@@ -95,7 +95,7 @@ export type FilmJob = {
   recording: { file: string; start: number };
   structure: Structure; sound: boolean;
   /** UGC: the creator's clip runs first, with the game cut in, then the end card. */
-  creator?: { file: string; start: number; seconds: number; hook: Canvas | null; /** On screen for as long as the creator is. */ label: Canvas | null };
+  creator?: { file: string; start: number; seconds: number; hook: Canvas | null };
   progress?: (done: number) => void;
 };
 export const lengthOf = (j: { structure: Structure; creator?: { seconds: number } }) => (j.creator ? j.creator.seconds + END_CARD : FILMS[j.structure].seconds);
@@ -196,7 +196,6 @@ export async function makeFilm(j: FilmJob): Promise<{ seconds: number }> {
       c.restore();
     }
     smallLogo(1, k);
-    if (creator!.label) c.drawImage(creator!.label, 0, 0);
     if (creator!.hook && t < 3.2) { c.save(); c.globalAlpha = 1 - ease(t, 2.9, 3.2); c.drawImage(creator!.hook, 0, 0); c.restore(); }
   }, () => finished(t - creator!.seconds));
 
