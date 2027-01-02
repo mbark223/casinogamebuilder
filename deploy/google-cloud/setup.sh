@@ -15,11 +15,7 @@ g services enable compute.googleapis.com secretmanager.googleapis.com iap.google
 
 if ! have secrets versions access latest --secret kit-team-password; then
   have secrets describe kit-team-password || g secrets create kit-team-password --replication-policy automatic
-  while :; do
-    read -rsp "Choose the team password (12 characters or more): " PASSWORD; echo
-    [ "${#PASSWORD}" -ge 12 ] && break
-  done
-  printf %s "$PASSWORD" | g secrets versions add kit-team-password --data-file=-
+  openssl rand -base64 18 | tr -d '\n' | g secrets versions add kit-team-password --data-file=-
 fi
 
 SA=kit-library@$PROJECT.iam.gserviceaccount.com
@@ -50,5 +46,6 @@ if ! have compute instances describe kit-library --zone $ZONE; then
     --disk name=kits,device-name=kits,auto-delete=no --metadata "kit-domain=$DOMAIN" \
     --metadata-from-file "startup-script=$HERE/server.sh" --shielded-secure-boot
 fi
+echo "The team password is at https://console.cloud.google.com/security/secret-manager/secret/kit-team-password/versions?project=$PROJECT"
 echo "Done. The first start takes about 5 to 10 minutes. Then open https://$DOMAIN"
 [ -z "${2:-}" ] || echo "Point $DOMAIN at $IP first."
