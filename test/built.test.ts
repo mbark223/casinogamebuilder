@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import { breakLines, SIZES, type SizeId } from "@/lib/ad-rules";
-import { allDrawn, artFor, buildAds, builtFile, listBuilt, parseInput, setApproved, setLive } from "@/lib/built";
+import { allDrawn, artFor, buildAds, builtFile, listBuilt, liveGames, parseInput, setApproved, setLive } from "@/lib/built";
 import { deleteClip, saveClip } from "@/lib/creators";
 import { openLibrary, type Library } from "@/lib/library";
 
@@ -30,7 +30,7 @@ beforeAll(async () => {
   game = (await lib.saveGame({ provider: "IGT", title: "Lucky Fox" })).id;
   const files: Record<string, Buffer> = { "logo/logo.png": await cut(600, 300), "key-art/bg.png": await pic(1600, 1200), "other/Screenshots/Base.png": await pic(1920, 1080), "other/Screenshots/Base_French.png": await pic(1920, 1080), "symbols/a.png": await cut(300, 300), "symbols/b.png": await cut(300, 300), "symbols/c.png": await cut(300, 300) };
   for (const [p, b] of Object.entries(files)) await lib.saveAsset(game, p, Readable.from([b]));
-  for (const p of ["Michigan", "Ontario"]) await setLive(lib, "acme", game, p, true);
+  for (const p of ["Michigan", "Ontario"]) await setLive(lib, "acme", [[game, p]], true);
 });
 afterAll(async () => { await lib.close(); await rm(dir, { recursive: true, force: true }); });
 
@@ -39,6 +39,19 @@ const input = (part = {}) => {
   return parseInput({ lines: breakLines(b.headline), ...b });
 };
 const build = async (part = {}) => listBuilt(lib, { setId: await buildAds(lib, data, input(part)) });
+
+describe("where games are live", () => {
+  it("ticks and clears many boxes at once, and leaves every other box and partner alone", async () => {
+    const two = (await lib.saveGame({ provider: "IGT", title: "Second Fox" })).id, gone = "00000000-0000-4000-8000-000000000000";
+    const at = async (p: string) => Object.fromEntries(await liveGames(lib, p));
+    await setLive(lib, "other", [[two, "Michigan"]], true);
+    await setLive(lib, "acme", [[game, "Michigan"], [two, "Michigan"], [two, "Michigan"], [two, "New Jersey"], [gone, "Michigan"]], true);
+    expect(await at("acme")).toEqual({ [game]: ["Michigan", "Ontario"], [two]: ["Michigan", "New Jersey"] });
+    await setLive(lib, "acme", [[two, "Michigan"], [two, "New Jersey"]], false);
+    expect(await at("acme")).toEqual({ [game]: ["Michigan", "Ontario"] });
+    expect(await at("other")).toEqual({ [two]: ["Michigan"] });
+  });
+});
 
 describe("building ads", () => {
   it("puts English gameplay first and leaves out nothing else that fits", async () => {
@@ -66,9 +79,9 @@ describe("building ads", () => {
     await setApproved(lib, data, ad.id, true);
     expect((await builtFile(lib, data, ad.id, true))!.name).toMatch(/^acme_lucky-fox_michigan_square_1080x1080_/);
     // The game leaves the state after approval.
-    await setLive(lib, "acme", game, "Michigan", false);
+    await setLive(lib, "acme", [[game, "Michigan"]], false);
     await expect(builtFile(lib, data, ad.id, true)).rejects.toThrow(/Michigan/);
-    await setLive(lib, "acme", game, "Michigan", true);
+    await setLive(lib, "acme", [[game, "Michigan"]], true);
   });
   it("stops the download when the partner's disclaimer changes", async () => {
     const [ad] = await build({ market: "on", places: ["Ontario"], headline: "Play Your Favourites", sizes: ["square"] });

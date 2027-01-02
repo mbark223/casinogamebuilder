@@ -6,7 +6,7 @@ import { AD_FORMATS, breakLines, CREATOR, EXTRAS, FILMS, MAX_HOOK, plainLines, r
 
 export type Pic = { id: string; name: string; tall: boolean; clear: boolean };
 type Market = { id: string; name: string; offer: "required" | "never"; disclaimer: string; places: { name: string; live: boolean }[]; choices: { headline: string; terms: string; lines: string }[]; accents: string[] };
-export type FormData = { partner: string; brand: string; game: string; fal: boolean; gameId: string; markets: Market[]; art: Record<"logo" | "background" | "screen" | "character" | "symbol", Pic[]>; topSymbol: string; symbols: number; from: AdInput | null; recordings: Recording[]; clips: Clip[]; formats: { id: AdFormat; ready: boolean; missing: string }[] };
+export type FormData = { partner: string; brand: string; game: string; fal: boolean; gameId: string; markets: Market[]; art: Record<"logo" | "background" | "screen" | "character" | "symbol", Pic[]>; topSymbol: string; symbols: number; from: AdInput | null; /** Picked in the overview of games. */ format: AdFormat | null; recordings: Recording[]; clips: Clip[]; formats: { id: AdFormat; ready: boolean; missing: string }[] };
 type Recording = { id: string; name: string; seconds: number; width: number; height: number };
 type Clip = { id: string; name: string; seconds: number; state: "waiting" | "ready" | "failed"; error: string | null; ai: { script: string; heard: string | null; model: string; usd: number } | null };
 
@@ -88,7 +88,7 @@ export function AdForm({ data }: { data: FormData }) {
   const [layout, setLayout] = useState<Layout | "auto">(f?.layout ?? "auto");
   const [art, setArt] = useState(f?.art ?? { logo: data.art.logo[0]?.id ?? "", background: data.art.background[0]?.id ?? "", screen: data.art.screen[0]?.id ?? "", character: data.art.screen.length ? "" : data.art.character[0]?.id ?? "" });
   const isReady = (id: AdFormat) => data.formats.some((x) => x.id === id && x.ready);
-  const [format, setFormat] = useState<AdFormat>(f && isReady(f.format) ? f.format : data.formats.find((x) => x.ready)!.id);
+  const [format, setFormat] = useState<AdFormat>(f && isReady(f.format) ? f.format : data.format && isReady(data.format) ? data.format : data.formats.find((x) => x.ready)!.id);
   const first = data.clips.find((c) => c.state === "ready");
   const [film, setFilm] = useState(f?.film.recording ? f.film : { ...EXTRAS.film, recording: data.recordings.find((r) => r.seconds >= 10)?.id ?? data.recordings[0]?.id ?? "" });
   const [ugc, setUgc] = useState(f?.ugc ?? { ...EXTRAS.ugc, clip: first?.id ?? "", seconds: Math.min(EXTRAS.ugc.seconds, Math.floor(first?.seconds ?? 99)) }), [links, setLinks] = useState(f?.links ?? EXTRAS.links);
