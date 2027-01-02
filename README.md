@@ -83,6 +83,22 @@ On the Google Cloud server, that is `sudo kit-brand <folder>`. Loading it again 
 
 Each market in `brand.json` has an offer rule. With `"offer": "required"`, it needs at least one offer, and every offer carries its own terms. With `"offer": "never"`, offers are refused, and so are headlines with reward or offer wording. The checks are in `src/lib/brand.ts`.
 
+## Motion clips (fal)
+
+A game's Motion clips page animates one key art picture with a video model on [fal](https://fal.ai). It shows the price first, and nothing starts until someone accepts it. Clips are kept apart from the kit and never count as gameplay recordings.
+
+| Setting | What it does |
+| --- | --- |
+| `FAL_KEY` | An API key from fal.ai/dashboard/keys. The "API" type is enough. Clips are paid from that fal account's credits. |
+| `FAL_KITS=placeholders` | Stops real kits from being sent to fal. Without it, the picture someone picks is sent when they accept the price. |
+| `FAL_MAX_USD` | The most one clip may cost. The default is 5. |
+
+- On your own computer, put the settings in `.env.local`, which git ignores. On the Google Cloud server, the key is the optional secret `kit-fal-key`, and the other two go in `/etc/kit-library.env`.
+- `npm run fal:example` makes one 5 second Seedance 2.5 clip, to check the key. It is billed.
+- fal deletes the picture after a day and its copy of the clip after a week. The app saves the clip when someone has the page open. fal's API terms say it does not train on client content, except with models marked "Pending Enterprise Ready". The models here were all marked ready in December 2026.
+- Models, movements and the rules added to every prompt are in `src/lib/motion.ts`. Once a day the page asks fal for newer video models and names them. To add one, copy its input rules from its API page on fal.
+- What to follow when building motion ads and playables is in `docs/ad-craft.md`.
+
 ## Readiness rules
 
 The rules are in `src/lib/readiness.ts`, with the numbers in `RULES`. They follow the spec, with these details filled in as proposals to tune against real kits:

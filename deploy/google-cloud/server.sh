@@ -39,15 +39,19 @@ sudo -u kits npm run build
 systemctl restart kit-library
 EOF
 
-  # Reads the team password from Secret Manager into memory only.
+  # Reads the team password and the fal key from Secret Manager into memory only.
   cat > /usr/local/bin/kit-password <<'EOF'
 #!/bin/bash
 set -euo pipefail
 md() { curl -sfH 'Metadata-Flavor: Google' "http://metadata.google.internal/computeMetadata/v1/$1"; }
 TOKEN=$(md instance/service-accounts/default/token | python3 -c 'import json,sys; print(json.load(sys.stdin)["access_token"])')
 umask 077
-curl -sf -H "Authorization: Bearer $TOKEN" "https://secretmanager.googleapis.com/v1/projects/$(md project/project-id)/secrets/kit-team-password/versions/latest:access" \
-  | python3 -c 'import base64,json,sys; print("TEAM_PASSWORD=" + json.dumps(base64.b64decode(json.load(sys.stdin)["payload"]["data"]).decode().strip()))' > /run/kit-library.env
+secret() { curl -sf -H "Authorization: Bearer $TOKEN" "https://secretmanager.googleapis.com/v1/projects/$(md project/project-id)/secrets/$1/versions/latest:access"; }
+secret kit-team-password | python3 -c 'import base64,json,sys; print("TEAM_PASSWORD=" + json.dumps(base64.b64decode(json.load(sys.stdin)["payload"]["data"]).decode().strip()))' > /run/kit-library.env
+# Optional: the fal API key.
+if KEY=$(secret kit-fal-key); then
+  printf %s "$KEY" | python3 -c 'import base64,json,sys; print("FAL_KEY=" + json.dumps(base64.b64decode(json.load(sys.stdin)["payload"]["data"]).decode().strip()))' >> /run/kit-library.env
+fi
 EOF
 
   cat > /usr/local/bin/kit-import <<EOF
@@ -83,6 +87,7 @@ RequiresMountsFor=$DATA
 User=kits
 WorkingDirectory=$APP
 Environment=NODE_ENV=production HOSTED=1 DATA_DIR=$DATA/library
+EnvironmentFile=-/etc/kit-library.env
 EnvironmentFile=-/run/kit-library.env
 ExecStartPre=+/usr/local/bin/kit-password
 # systemd allows one copy at a time, so a marker left by a crash is always old.

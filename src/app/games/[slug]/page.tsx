@@ -48,7 +48,7 @@ export default async function GamePage(p: Props) {
           <h1>{game.title}</h1>
           <p className="muted">{game.provider}</p>
           {game.placeholder && <p className="notice">Placeholder kit. These files are stand-ins for testing and must not be used in ads.</p>}
-          <p><a href={`/games/${encodeURIComponent(game.slug)}/download`} className="button" download>Download kit</a></p>
+          <p><a href={`/games/${encodeURIComponent(game.slug)}/download`} className="button" download>Download kit</a> <Link href={`/games/${encodeURIComponent(game.slug)}/motion`} className="button quiet">Motion clips</Link></p>
           <h2>Usage rights</h2>
           <p>{game.usageRights || "No usage rights notes came with this kit."}</p>
         </div>
