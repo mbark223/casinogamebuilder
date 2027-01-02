@@ -22,4 +22,8 @@ alter table creator_clips add column if not exists state text not null default '
 alter table creator_clips add column if not exists ai jsonb;
 alter table creator_clips add column if not exists request_id text;
 alter table creator_clips add column if not exists error text;
-create table if not exists paid_clips (id uuid primary key, usd double precision not null, started_at timestamptz not null default now());`;
+create table if not exists paid_clips (id uuid primary key, usd double precision not null, started_at timestamptz not null default now());
+create table if not exists best_moments (
+  asset_id uuid not null references assets(id) on delete cascade, seconds double precision not null, start double precision not null, rules int not null,
+  primary key (asset_id, seconds, rules)
+);`;

@@ -3,7 +3,7 @@ import { AD_FORMATS, CREATOR, recordingNeeded, type AdFormat, type AdInput } fro
 
 export type Need = { /** The section of the form to jump to. */ at: "market" | "copy" | "clip" | "recording" | "pictures" | "sizes"; say: string };
 type Form = Pick<AdInput, "format" | "places" | "headline" | "terms" | "sizes" | "film" | "ugc">;
-type About = { offer: "required" | "never"; clips: { id: string; seconds: number; state: string }[]; recordings: { id: string; seconds: number }[]; logos: number };
+type About = { /** The app is still choosing where the gameplay starts. */ looking?: boolean; offer: "required" | "never"; clips: { id: string; seconds: number; state: string }[]; recordings: { id: string; seconds: number }[]; logos: number };
 
 export function stillNeeded(f: Form, about: About): Need[] {
   const needs: Need[] = [], need = (at: Need["at"], say: string) => needs.push({ at, say }), moving = f.format === "video" || f.format === "ugc";
@@ -22,6 +22,7 @@ export function stillNeeded(f: Form, about: About): Need[] {
   if (moving && (f.format !== "ugc" || secondsOk)) {
     const r = about.recordings.find((x) => x.id === f.film.recording), length = recordingNeeded(f), enough = (x: { seconds: number }) => x.seconds >= length;
     if (!r) need("recording", "Pick a gameplay recording.");
+    else if (about.looking) need("recording", "Wait a moment while the best part of the gameplay is found, or pick a start yourself.");
     else if (enough(r)) { if (f.film.start + length > r.seconds) need("recording", `Start the gameplay earlier. The ad uses ${length.toFixed(1)} seconds of it.`); }
     else if (about.recordings.some(enough)) need("recording", `Pick a gameplay recording of ${length.toFixed(1)} seconds or more.`);
     else if (f.format === "ugc") need("clip", `Use fewer seconds of the creator's clip. This ad needs ${length.toFixed(1)} seconds of gameplay, and the longest recording has ${Math.max(...about.recordings.map((x) => x.seconds)).toFixed(1)}.`);
