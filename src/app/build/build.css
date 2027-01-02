@@ -20,3 +20,5 @@ input[type=radio] { width: 18px; height: 18px; accent-color: var(--act); }
 .live th b { font-weight: 600; } .live td { text-align: center; padding: 0; } .live thead th:not(:first-child) { text-align: center; padding: 8px; } .tick { position: relative; display: grid; place-items: center; min-height: 48px; min-width: 64px; }
 table.live { max-width: none; }
 .build { margin-top: 16px; }
+.live :is(thead th, td):nth-child(2) { border-right: 1px solid var(--line); } .live .all { background: var(--panel); } .live .all th { padding-left: 8px; }
+.undo:not(:empty) { position: sticky; bottom: 16px; width: fit-content; margin-top: 16px; padding: 8px 8px 8px 16px; display: flex; gap: 16px; align-items: center; border-radius: 4px; background: var(--ink); color: var(--panel); } .undo button { min-height: 44px; padding: 8px 16px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
