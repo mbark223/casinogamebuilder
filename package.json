@@ -15,11 +15,16 @@
     "typecheck": "tsc --noEmit",
     "placeholder-kits": "node scripts/make-placeholder-kits.mjs",
     "import:share": "tsx scripts/import-share.mts",
+    "fal:example": "tsx index.ts",
     "import:brand": "tsx scripts/import-brand.mts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@fontsource-variable/hanken-grotesk": "^6.0.2",
+    "@fontsource/barlow-condensed": "^6.0.2",
+    "@fontsource/montserrat": "^6.0.2",
+    "@napi-rs/canvas": "^1.2.1",
     "mediabunny": "^1.66.8",
     "next": "^16.5.3",
     "react": "^19.3.1",

@@ -14,5 +14,5 @@ export function proxy(req: NextRequest) {
   return NextResponse.redirect(to);
 }
 
-// Everything except Next's own static files, and uploads: a proxy would cut large files off, so that route checks the session itself.
-export const config = { matcher: ["/((?!_next/static|icon\\.svg|api/games/[^/]+/files$).*)"] };
+// Everything except Next's own static files, and uploads: a proxy would cut large files off, so those routes check the session themselves.
+export const config = { matcher: ["/((?!_next/static|icon\\.svg|api/games/[^/]+/files$|api/creators$).*)"] };

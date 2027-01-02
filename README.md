@@ -53,6 +53,27 @@ It opens the share in Chrome as any visitor would, reads each ad's game, market 
 }
 ```
 
+## Build ads
+
+**Build ads** makes statics, videos, UGC and playables for one partner, game and market, from the game's kit and the partner's brand files.
+
+1. On **Where games are live**, tick the places where the partner carries each game. Nothing is ticked at first, and nothing can be built until it is.
+2. On **Build ads**, pick the partner and game, then the format, the market, the offer or headline, pictures from the kit, and sizes.
+3. Each ad is checked. One with a problem is held back with the reason, and can't be approved or downloaded. The rest wait for someone to approve them; approved ads can be downloaded and show on the game's page. **Reuse** opens an earlier ad's inputs again, for an offer swap.
+
+What is checked (`src/lib/ad-rules.ts`): the game is live everywhere the ad runs; US headlines have an offer, and new terms name the age limit, the help line and each state, and are about the same kind of offer as the headline; markets with `"offer": "never"` have no offer or reward wording; the dates make sense; and, from the finished picture, that the full disclaimer, help line, regulator logo and both logos are on it, large enough and clear of the area an app covers. The rules run again on approval and on download. They do not replace the partner's own review.
+
+The formats. One that the kit is not ready for is greyed out with what is missing.
+
+- **Static:** five sizes. `src/lib/compose.ts` draws them.
+- **Video:** a stretch of a gameplay recording from the kit, in one of two structures, "Offer first" (12 seconds) or "Game first" (7 seconds). `src/lib/film.ts` draws every frame, with the disclaimer on all of them, then opens the finished file again to check that it never changes. Videos are made one at a time in the background. ffmpeg comes with `npm install`; set `FFMPEG_PATH` to use another copy.
+- **UGC:** a creator's clip with the game cut in and an end card. The clip is either made with AI or uploaded, and is kept in `data/creators`. Removing a clip blocks the ads made with it.
+  - *Made with AI* (`src/lib/ai-creators.ts`): someone picks an age, place and manner and writes the words; fal makes a person who doesn't exist saying them. It needs `FAL_KEY` (see Motion clips), sends no kit art, shows the price first, and keeps to `FAL_MAX_USD`. The rules in `src/lib/persona.ts` run before anything is paid for: nobody under 30, no real people, no claim to have played or won (a made-up customer's story is a fake testimonial under 16 CFR 465), and no offer wording where offers are never allowed. The finished clip's speech is written down by a second model and checked again against the market and the headline. The ad itself does not say that the person is AI-generated. The app reminds people to switch on the ad platform's own AI label, which TikTok's ad policy asks for; New York law asks for a disclosure in the ad.
+  - *Uploaded:* whoever uploads it confirms that the creator is 21 or older and has agreed. The app doesn't check what an uploaded creator says, so someone has to listen before approving.
+- **Playable:** one page with three spins set in advance and an end card, made by `src/lib/playable.ts`. It shows no win amounts, and prints the disclaimer and a line saying that gameplay is simulated throughout. The kit needs a reel frame with see-through openings. After approval it downloads as the file each network takes: one page for ironSource, Unity, AppLovin, Moloco and Meta, or a zip for Snapchat. The first three and Snapchat need the store links. Test each file in the network's own preview tool before launch.
+
+`src/lib/compose.ts` also draws the text, disclaimer and phone for videos. Text is set in Montserrat and Barlow Condensed, which are free to use, unless `data/fonts/<partner>/` holds the partner's licensed fonts as `head`, `text`, `bold` and `help` (`.otf`, `.ttf` or `.woff2`); restart the app after adding them. Approval is a button for anyone signed in, since there are no separate accounts yet.
+
 ## Kit format
 
 ```
@@ -82,6 +103,22 @@ npm run import:brand -- <folder>
 On the Google Cloud server, that is `sudo kit-brand <folder>`. Loading it again replaces the brand. Keep brand files out of this repository, which is public.
 
 Each market in `brand.json` has an offer rule. With `"offer": "required"`, it needs at least one offer, and every offer carries its own terms. With `"offer": "never"`, offers are refused, and so are headlines with reward or offer wording. The checks are in `src/lib/brand.ts`.
+
+## Motion clips (fal)
+
+A game's Motion clips page animates one key art picture with a video model on [fal](https://fal.ai). It shows the price first, and nothing starts until someone accepts it. Clips are kept apart from the kit and never count as gameplay recordings.
+
+| Setting | What it does |
+| --- | --- |
+| `FAL_KEY` | An API key from fal.ai/dashboard/keys. The "API" type is enough. Clips are paid from that fal account's credits. |
+| `FAL_KITS=placeholders` | Stops real kits from being sent to fal. Without it, the picture someone picks is sent when they accept the price. |
+| `FAL_MAX_USD` | The most one clip may cost. The default is 5. |
+
+- On your own computer, put the settings in `.env.local`, which git ignores. On the Google Cloud server, the key is the optional secret `kit-fal-key`, and the other two go in `/etc/kit-library.env`.
+- `npm run fal:example` makes one 5 second Seedance 2.5 clip, to check the key. It is billed.
+- fal deletes the picture after a day and its copy of the clip after a week. The app saves the clip when someone has the page open. fal's API terms say it does not train on client content, except with models marked "Pending Enterprise Ready". The models here were all marked ready in December 2026.
+- Models, movements and the rules added to every prompt are in `src/lib/motion.ts`. Once a day the page asks fal for newer video models and names them. To add one, copy its input rules from its API page on fal.
+- What to follow when building motion ads and playables is in `docs/ad-craft.md`.
 
 ## Readiness rules
 
